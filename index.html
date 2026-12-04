@@ -1559,7 +1559,7 @@ frame = function (now) {
   if (PSM !== 1 && state === 'play') { P.x = x0 + (P.x - x0) * PSM; P.z = z0 + (P.z - z0) * PSM; collide(P, .5); }
   if (PAR > 0) $('top').textContent += ' · ARMOR ' + Math.round(PAR);
   if (GODP) $('top').textContent += ' · GOD';
-  if (NET.on && NET.phase === 'play') { const sg = Math.floor((Date.now() - MT0) / 1000); $('top').textContent += ' · TEMPO ' + Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'); }
+  if (NET.on && NET.phase === 'play') { const sg = Math.floor((Date.now() - MT0) / 1000); $('top').textContent += ' · JOG ' + Object.keys(NET.av).length + '/' + (Object.keys(NET.pl).length - 1) + ' · TEMPO ' + Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0'); }
   if (AIM || SIL || ESP) $('top').textContent += ' · ' + [AIM && 'AIM', SIL && 'SILENT', ESP && 'ESP'].filter(Boolean).join('+');
 };
 
@@ -1862,8 +1862,9 @@ function srUpd(n){
   if(!SRCH)return;
   const left=Math.max(0,Math.ceil((SRCH_MS-(Date.now()-SRCH.t0))/1000));
   $('srt').textContent='0:'+String(left).padStart(2,'0');
-  $('srp').textContent=n+'/'+NET_MAX+' jogadores';
+  $('srp').textContent=n+'/'+NET_MAX+' jogadores'+(SRCH.status?' · '+SRCH.status:'');
 }
+function setSt(t){if(SRCH){SRCH.status=t;srUpd(SRCH.count)}}
 function endSearch(){
   if(!SRCH)return;
   clearTimeout(SRCH.timer);clearInterval(SRCH.tick);
@@ -1908,23 +1909,26 @@ function tryLobby(k){
   if(!SRCH)return;
   if(k>LOBBIES){setTimeout(()=>tryLobby(1),1500);return}
   let p;
+  setSt('procurando sala '+k+'…');
   try{p=new Peer('SZ-LOBBY-'+k,{debug:0})}catch(e){srFail('Seu navegador não suporta a rede do jogo.');return}
   p.on('open',()=>becomeHost(p,k));
   p.on('error',e=>{
     if(LOB&&LOB.peer===p)return;
     try{p.destroy()}catch(x){}
     if(e.type==='unavailable-id')joinLobby(k);
-    else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed')srFail('Sem conexão com o servidor de partidas.');
+    else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'||e.type==='socket-closed')srFail('Sem conexão com o servidor de partidas ('+e.type+').');
     else tryLobby(k+1);
   });
 }
 function becomeHost(p,k){
   if(!SRCH){try{p.destroy()}catch(x){}return}
   LOB={host:true,peer:p,k,conns:new Map(),started:false};
+  setSt('sala '+k+' criada, aguardando');
   p.on('connection',c=>{
     c.on('open',()=>{
       if(!LOB||LOB.started||LOB.conns.size>=NET_MAX-1){try{c.send({t:'busy'})}catch(x){}setTimeout(()=>{try{c.close()}catch(x){}},300);return}
       LOB.conns.set(c.peer,{conn:c,name:''});
+      setSt('alguém está entrando…');
       try{c.send({t:'ok'})}catch(x){}
     });
     c.on('data',m=>onMsg(m,c));
@@ -1938,6 +1942,7 @@ function becomeHost(p,k){
   broadcastRoster();
 }
 function joinLobby(k){
+  setSt('entrando na sala '+k+'…');
   const g=new Peer({debug:0});
   let gone=false;
   const fail=()=>{if(gone||LOB)return;gone=true;try{g.destroy()}catch(e){}if(SRCH)tryLobby(k+1)};
@@ -1947,8 +1952,8 @@ function joinLobby(k){
     c.on('open',()=>{try{c.send({t:'join',name:ACC.name})}catch(e){}});
     c.on('data',m=>{
       if(!m)return;
-      if(m.t==='ok'){if(gone)return;LOB={host:false,peer:g,k,conns:new Map([[c.peer,{conn:c,name:ACC.name}]]),started:false};return}
-      if(m.t==='busy'){fail();return}
+      if(m.t==='ok'){if(gone)return;setSt('conectado à sala '+k+', aguardando início');LOB={host:false,peer:g,k,conns:new Map([[c.peer,{conn:c,name:ACC.name}]]),started:false};return}
+      if(m.t==='busy'){setSt('sala '+k+' ocupada');fail();return}
       onMsg(m,c);
     });
     c.on('close',()=>{if(!LOB||LOB.peer!==g){fail();return}guestLost()});
