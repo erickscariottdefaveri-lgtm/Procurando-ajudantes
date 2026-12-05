@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>OBS 31.1.2</title>
+<title>OBS LITE</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{color-scheme:dark;}
@@ -13,7 +13,6 @@ body{background:#1b1b1e;color:#d6d6d9;font-family:"Segoe UI",Arial,sans-serif;fo
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
 #titlebar{background:#8785c9;color:#fff;display:flex;align-items:center;justify-content:space-between;
   padding:4px 8px;flex-shrink:0;}
-#titlebar .win span{cursor:pointer;padding:0 6px;}
 #menubar{background:#232327;display:flex;gap:2px;padding:3px 6px;flex-shrink:0;border-bottom:1px solid #000;position:relative;}
 .menu-btn{color:#c7c7cb;padding:3px 8px;border-radius:3px;cursor:pointer;}
 .menu-btn:hover,.menu-btn.open{background:#3a3a40;}
@@ -164,7 +163,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="OBS Mobile">
+<meta name="apple-mobile-web-app-title" content="OBS LITE">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#8785c9">
 <link rel="manifest" href="manifest.webmanifest">
@@ -175,11 +174,11 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 <body>
 
 <div id="titlebar">
-  <div id="titleText">⚫ OBS 31.1.2 - Profile: Untitled - Scenes: Untitled</div>
+  <div id="titleText">⚫ OBS LITE - Profile: Untitled - Scenes: Untitled</div>
   <div style="display:flex;align-items:center;gap:8px;">
     <div id="installBtn" style="display:none;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.5);
       border-radius:4px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap;">⬇ Instalar app</div>
-    <div class="win"><span id="btnMin">—</span><span id="btnMax">▢</span><span id="btnClose">✕</span></div>
+    
   </div>
 </div>
 <div id="menubar">
@@ -468,7 +467,7 @@ function loadState(){
     if(Array.isArray(d.baseRes)&&d.baseRes.length===2) baseRes=d.baseRes;
     if(d.fps){ fps=d.fps; document.getElementById('setFps').value=String(fps); }
     if(d.trans){ document.getElementById('transType').value=d.trans.type||'fade'; document.getElementById('transDur').value=d.trans.dur||'300'; }
-    if(d.title) document.getElementById('titleText').textContent=d.title;
+    if(d.title) document.getElementById('titleText').textContent=d.title.replace(/OBS 31\.1\.2/g,'OBS LITE');
   }catch(e){}
 }
 window.addEventListener('pagehide',saveNow);
@@ -1133,11 +1132,11 @@ document.getElementById('btnStream').onclick=async ()=>{
   if(!streaming){
     try{ await document.documentElement.requestFullscreen(); }catch(e){}
     streaming=true; btn.textContent='Stop Streaming'; btn.classList.add('active');
-    document.title='🔴 LIVE - OBS 31.1.2';
+    document.title='🔴 LIVE - OBS LITE';
   } else {
     if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
     streaming=false; btn.textContent='Start Streaming'; btn.classList.remove('active');
-    document.title='OBS 31.1.2';
+    document.title='OBS LITE';
   }
 };
 
@@ -1190,10 +1189,6 @@ function togglePanel(i){
   panels[i].style.display = panels[i].style.display==='none' ? 'flex' : 'none';
 }
 
-// ---------- Window controls ----------
-document.getElementById('btnMax').onclick=()=>{ document.fullscreenElement? document.exitFullscreen():document.documentElement.requestFullscreen(); };
-document.getElementById('btnMin').onclick=()=>alert('Minimizar não é possível em uma página web.');
-document.getElementById('btnClose').onclick=()=>{ if(confirm('Fechar o OBS?')) location.reload(); };
 
 // ---------- Instalar como app desktop (Claude Desktop) ----------
 (async function setupInstall(){
