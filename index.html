@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>OBS LITE</title>
+<title>OBS 31.1.2 (64-bit, windows)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{color-scheme:dark;}
@@ -160,6 +160,75 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
   #zoombar #resSelect{max-width:220px}
 }
 .txtsrc{font-family:var(--obsfont,inherit)}
+
+/* ===== OBS-fidelity pass (colors are approximations: eyedrop your real OBS and edit these variables) ===== */
+:root{--win:#1b1b1d;--dock:#1f1f22;--dockhead:#2a2a2e;--line:#0d0d0e;--prevbg:#2b2b2e;--sel:#e8383d;--accent:#2e5f9e;}
+body{background:var(--win);font-size:12px;}
+#titlebar{background:#202020;color:#e6e6e6;padding:6px 10px;border-bottom:1px solid #000;font-size:12px;}
+#titleText::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-3px;background:radial-gradient(circle,#202020 30%,#e6e6e6 33% 52%,#202020 55%);}
+#menubar{background:var(--win);border-bottom:1px solid var(--line);padding:2px 4px;}
+.menu-btn{padding:3px 9px;border-radius:2px;}
+.dropdown{background:#26262a;border:1px solid #000;border-radius:2px;padding:3px 0;min-width:230px;box-shadow:0 4px 14px rgba(0,0,0,.5);}
+.dropdown div{padding:4px 12px 4px 22px;position:relative;white-space:nowrap;}
+.dropdown div:hover{background:var(--accent);color:#fff;}
+.dropdown div .sc{color:#9a9a9e;margin-left:24px;}
+.dropdown div.ck::before{content:"✓";position:absolute;left:7px;}
+.dropdown hr{border:0;border-top:1px solid #38383d;margin:3px 0;}
+#preview-row{background:var(--prevbg);}
+.prev-outer{background:var(--prevbg);}
+#zoombar,#presetbar{display:none!important;}
+#midCol{display:none;flex-direction:column;justify-content:center;gap:6px;padding:0 8px;background:var(--win);flex-shrink:0;}
+#midCol:has(#transBtn[style*="inline-block"]){display:flex;}
+#transBtn{margin:0!important;width:auto!important;padding:5px 10px!important;border-radius:3px;background:#2e2e33;}
+.prevlabel{background:var(--win);color:#c7c7cb;font-size:11px;}
+#srcbar{background:var(--win);padding:4px 8px;}
+#srcbar button{background:#2e2e33;border-radius:3px;}
+.src.selected{box-shadow:none;outline:2px solid var(--sel);outline-offset:-2px;}
+.src.selected .h8{background:var(--sel)!important;border:0!important;}
+.h8-nw,.h8-ne,.h8-sw,.h8-se{width:9px!important;height:9px!important;}
+.panel{border-right:1px solid var(--line);background:var(--dock);}
+.panel-head{background:var(--dockhead);color:#d6d6d9;padding:4px 8px;border-bottom:1px solid var(--line);}
+.panel-body{background:var(--dock);}
+.panel-foot{background:var(--dock);border-top:1px solid #2c2c30;}
+.panel-foot button{background:transparent;border:0;border-radius:2px;color:#d6d6d9;}
+.panel-foot button:hover{background:#3a3a40;}
+.scene-item.sel,.src-item.sel{background:var(--accent);}
+.src-item{padding:3px 6px;gap:6px;}
+.src-item span:nth-child(3){order:-1;flex:1;}
+.src-item span:nth-child(1),.src-item span:nth-child(2){filter:grayscale(1);opacity:.8;font-size:11px;}
+.meter{height:11px;border-radius:0;background:linear-gradient(90deg,#17391f 0 66.7%,#3b3510 66.7% 85%,#3d1a1a 85%);margin-bottom:0;}
+.meter i{background:linear-gradient(90deg,#3dbf63 0 66.7%,#e0c23d 66.7% 85%,#e04f4f 85%) no-repeat;transition:width .06s linear;}
+.scale{position:relative;height:11px;margin-bottom:3px;font-size:8px;color:#8a8a8e;}
+.scale span{position:absolute;top:0;transform:translateX(-50%);}
+.scale span:last-child{transform:translateX(-100%);}
+.scale span:first-child{transform:none;}
+.vol-row span{filter:grayscale(1);}
+.ctrl-body button{background:#2e2e33;border-radius:3px;}
+.ctrl-body button:hover{background:#3a3a40;}
+.ctrl-row{display:flex;gap:4px;}
+#statusbar{justify-content:flex-end;background:var(--win);font-size:11px;color:#c7c7cb;}
+#statusbar .rec-ind{color:#c7c7cb;}
+#statusbar .rec-ind.on{display:inline;}
+#liveInd{display:none;}#liveInd.on{display:inline;}
+#installBtn{font-size:10px!important;padding:1px 8px!important;}
+#propPanel,#filterPanel{position:fixed;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(380px,92vw);padding:12px;border-radius:4px;z-index:310;max-height:70vh;}
+body:has(#propPanel.show)::after,body:has(#filterPanel.show)::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:305;pointer-events:none;}
+.dh{margin:-12px -12px 10px;padding:6px 12px;background:var(--dockhead);border-bottom:1px solid #000;font-weight:600;color:#fff;}
+.df{display:flex;justify-content:flex-end;margin-top:10px;}
+.df button{background:#2e2e33;border:1px solid #3d3d42;color:#d6d6d9;border-radius:3px;padding:4px 18px;}
+.modal{border-radius:4px;background:var(--dock);}
+.modal h3{margin:-16px -16px 12px;padding:8px 16px;background:var(--dockhead);border-bottom:1px solid #000;}
+#settingsModal .modal{width:min(700px,96vw);max-height:92vh;display:flex;flex-direction:column;}
+.sdlg{display:flex;gap:12px;min-height:240px;overflow:auto;}
+.sdlg ul{list-style:none;margin:0;padding:0;width:130px;flex-shrink:0;border-right:1px solid #000;}
+.sdlg li{padding:6px 10px;cursor:pointer;}
+.sdlg li.on{background:var(--accent);color:#fff;}
+.sdlg .pg{flex:1;min-width:0;display:none;}
+.sdlg .pg.on{display:block;}
+.sdlg .note{color:#8a8a8e;font-size:11px;margin:-4px 0 10px;}
+.sdlg table{border-collapse:collapse;}
+.sdlg td{padding:3px 14px 3px 0;color:#c7c7cb;}
+@media (max-width:560px){.sdlg{flex-direction:column;}.sdlg ul{width:auto;display:flex;border-right:0;border-bottom:1px solid #000;overflow-x:auto;}}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -174,7 +243,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 <body>
 
 <div id="titlebar">
-  <div id="titleText">⚫ OBS LITE - Profile: Untitled - Scenes: Untitled</div>
+  <div id="titleText">OBS 31.1.2 (64-bit, windows) - Profile: Untitled - Scenes: Untitled</div>
   <div style="display:flex;align-items:center;gap:8px;">
     <div id="installBtn" style="display:none;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.5);
       border-radius:4px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap;">⬇ Instalar app</div>
@@ -275,9 +344,9 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
     <div id="propPanel"></div>
     <div id="filterPanel">
       <div class="chip-row" id="filterChips">
-        <div class="chip" data-f="none">Nenhum</div><div class="chip" data-f="grayscale(1)">P&B</div>
-        <div class="chip" data-f="sepia(.8)">Sépia</div><div class="chip" data-f="blur(3px)">Blur</div>
-        <div class="chip" data-f="contrast(1.4) saturate(1.5)">Vívido</div><div class="chip" data-f="invert(1)">Invertido</div>
+        <div class="chip" data-f="none">None</div><div class="chip" data-f="grayscale(1)">Grayscale</div>
+        <div class="chip" data-f="sepia(.8)">Sepia</div><div class="chip" data-f="blur(3px)">Blur</div>
+        <div class="chip" data-f="contrast(1.4) saturate(1.5)">Vivid</div><div class="chip" data-f="invert(1)">Invert</div>
       </div>
     </div>
   </div>
@@ -300,7 +369,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
       <div class="panel-head">⠿ Sources</div><div class="wresize"></div>
       <div class="panel-body" id="sourcesBody">
         <div class="empty-state" id="srcEmpty"><div class="q">?</div>
-          <div>Você não tem fontes.<br>Clique no + abaixo,<br>ou clique com o botão direito aqui.</div></div>
+          <div>You don't have any sources.<br>Click the + button below,<br>or right click here to add one.</div></div>
         <div id="sourcesList" style="display:none;"></div>
       </div>
       <div class="panel-foot">
@@ -347,8 +416,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 </main>
 
 <div id="statusbar">
-  <span class="rec-ind" id="recInd">● REC <span id="recTime">00:00:00</span></span>
-  <span id="resStatus">1280x720</span><span>CPU ~0.3%</span><span id="fpsLabel">0.00 / 30.00 FPS</span>
+  <span class="rec-ind" id="recInd">REC: <span id="recTime">00:00:00</span></span>
+  <span id="resStatus">1280x720</span><span id="fpsLabel">0.00 / 30.00 FPS</span>
 </div>
 <a id="dl" style="display:none;"></a>
 <video id="cam" autoplay playsinline muted style="display:none;"></video>
@@ -373,12 +442,12 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
     <label>FPS
       <select id="setFps"><option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select>
     </label>
-    <label>Output Path<input value="Downloads/ (padrão do navegador)" disabled></label>
+    <label>Output Path<input value="Downloads/ (browser default)" disabled></label>
     <div class="mbtns"><button id="setCancel">Cancel</button><button id="setOk">OK</button></div>
   </div>
 </div>
 <div class="modal-bg" id="aboutModal">
-  <div class="modal"><h3>Sobre</h3>Interface inspirada no OBS Studio, recriada como página web funcional.
+  <div class="modal"><h3>About</h3>OBS Studio-inspired interface recreated as a working web page.
     <div class="mbtns"><button id="aboutOk">OK</button></div></div>
 </div>
 
@@ -411,13 +480,13 @@ const TEXTY=new Set(['text','clock','date','countdown','stopwatch','banner','tic
 const LIVE=new Set(['clock','date','countdown','stopwatch']);
 const SHAPE_PTS={triangle:[[50,0],[100,100],[0,100]],star:[[50,0],[61,35],[98,35],[68,57],[79,91],[50,70],[21,91],[32,57],[2,35],[39,35]]};
 const screens=new Map();
-const LABELS={screen:'Captura de tela',cam:'Video Capture Device',image:'Imagem',clock:'Relógio',date:'Data',countdown:'Contagem regressiva',stopwatch:'Cronômetro',ticker:'Texto rolante',banner:'Banner',frame:'Moldura',gradient:'Gradiente',browser:'Navegador'};
-const SHAPE_NAMES={rect:'Retângulo',circle:'Círculo',triangle:'Triângulo',star:'Estrela'};
+const LABELS={screen:'Display Capture',cam:'Video Capture Device',image:'Image',clock:'Clock',date:'Date',countdown:'Countdown',stopwatch:'Stopwatch',ticker:'Scrolling Text',banner:'Banner',frame:'Frame',gradient:'Gradient',browser:'Browser Source'};
+const SHAPE_NAMES={rect:'Rectangle',circle:'Circle',triangle:'Triangle',star:'Star'};
 function srcLabel(s){
-  if(s.type==='text'||s.type==='ticker'||s.type==='banner') return (LABELS[s.type]||'Texto')+': '+(s.text||'').slice(0,14);
-  if(s.type==='image') return 'Imagem: '+(s.name||'').slice(0,14);
+  if(s.type==='text'||s.type==='ticker'||s.type==='banner') return (LABELS[s.type]||'Text')+': '+(s.text||'').slice(0,14);
+  if(s.type==='image') return 'Image: '+(s.name||'').slice(0,14);
   if(s.type==='shape') return SHAPE_NAMES[s.shape]||'Forma';
-  if(s.type==='browser'){ try{ return 'Navegador: '+new URL(s.url).hostname; }catch(e){ return 'Navegador'; } }
+  if(s.type==='browser'){ try{ return 'Browser Source: '+new URL(s.url).hostname; }catch(e){ return 'Navegador'; } }
   return LABELS[s.type]||s.type;
 }
 function normalizeUrl(u){ u=(u||'').trim(); if(!u) return ''; return /^https?:\/\//i.test(u)?u:'https://'+u; }
@@ -467,7 +536,7 @@ function loadState(){
     if(Array.isArray(d.baseRes)&&d.baseRes.length===2) baseRes=d.baseRes;
     if(d.fps){ fps=d.fps; document.getElementById('setFps').value=String(fps); }
     if(d.trans){ document.getElementById('transType').value=d.trans.type||'fade'; document.getElementById('transDur').value=d.trans.dur||'300'; }
-    if(d.title) document.getElementById('titleText').textContent=d.title.replace(/OBS 31\.1\.2/g,'OBS LITE');
+    if(d.title) document.getElementById('titleText').textContent=d.title.replace(/^.*?( - Profile:)/,'OBS 31.1.2 (64-bit, windows)$1');
   }catch(e){}
 }
 window.addEventListener('pagehide',saveNow);
@@ -542,7 +611,7 @@ function renderStage(stageEl, scene, interactive){
         const v=document.createElement('video'); v.autoplay=true; v.muted=true; v.playsInline=true; v.srcObject=st;
         v.style.cssText='width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;';
         el.appendChild(v);
-      } else { el.classList.add('txtsrc'); el.style.fontSize='11px'; el.style.color='#999'; el.textContent='🖥 Sem compartilhamento (Properties → Compartilhar de novo)'; }
+      } else { el.classList.add('txtsrc'); el.style.fontSize='11px'; el.style.color='#999'; el.textContent='🖥 No capture (Properties → Share again)'; }
     } else if(s.type==='browser'){
       el.style.background='#111'; el.style.overflow='hidden';
       if(interactive){
@@ -656,7 +725,7 @@ function addSourceMenu(){
   const m=document.createElement('div'); m.className='dropdown popmenu show';
   const b=document.getElementById('addSrcBtn').getBoundingClientRect();
   m.style.cssText='position:fixed;left:'+Math.max(4,b.left)+'px;bottom:'+(innerHeight-b.top+4)+'px;top:auto;z-index:400;max-height:60vh;overflow:auto;';
-  m.innerHTML='<div data-t="cam">🎥 Video Capture Device</div><div data-t="screen">🖥 Compartilhar tela</div><div data-t="browser">🌐 Navegador (URL)</div><div data-t="text">🔤 Texto</div><div data-t="ticker">📜 Texto rolante</div><div data-t="banner">🏷 Banner</div><div data-t="image">🖼 Imagem</div><div data-t="clock">🕒 Relógio</div><div data-t="date">📅 Data</div><div data-t="countdown">⏳ Contagem regressiva</div><div data-t="stopwatch">⏱ Cronômetro</div><div data-t="rect">▭ Retângulo</div><div data-t="circle">⬤ Círculo</div><div data-t="triangle">▲ Triângulo</div><div data-t="star">★ Estrela</div><div data-t="frame">🔲 Moldura</div><div data-t="gradient">🌈 Gradiente</div>';
+  m.innerHTML='<div data-t="cam">🎥 Video Capture Device</div><div data-t="screen">🖥 Display Capture</div><div data-t="browser">🌐 Browser</div><div data-t="text">🔤 Text</div><div data-t="ticker">📜 Scrolling Text</div><div data-t="banner">🏷 Banner</div><div data-t="image">🖼 Image</div><div data-t="clock">🕒 Clock</div><div data-t="date">📅 Date</div><div data-t="countdown">⏳ Countdown</div><div data-t="stopwatch">⏱ Stopwatch</div><div data-t="rect">▭ Rectangle</div><div data-t="circle">⬤ Circle</div><div data-t="triangle">▲ Triangle</div><div data-t="star">★ Star</div><div data-t="frame">🔲 Frame</div><div data-t="gradient">🌈 Gradient</div>';
   document.body.appendChild(m);
   m.onclick=async(e)=>{
     const t=e.target.closest('div').dataset.t; if(!t) return;
@@ -780,18 +849,18 @@ document.getElementById('propBtn').onclick=(e)=>{
   const s=currentSources().find(x=>x.id===selected);
   if(!s) return;
   const T=s.type; let html='';
-  if(T==='cam') html+='<label><input type="checkbox" id="pMirror"> Espelhar</label><label>Dispositivo<select id="pCamDevice"><option>Carregando...</option></select></label>';
-  if(T==='text'||T==='ticker'||T==='banner') html+='<label>Texto<input id="pText"></label>';
-  if(['text','ticker','banner','clock','date','countdown','stopwatch','shape','frame'].includes(T)) html+='<label>Cor<input type="color" id="pColor"></label>';
-  if(T==='banner') html+='<label>Fundo<input type="color" id="pBg"></label>';
-  if(T==='ticker') html+='<label>Segundos por volta<input type="range" id="pDur" min="3" max="40"></label>';
-  if(T==='countdown') html+='<label>Minutos<input type="number" id="pMin" min="0" step="0.5"></label>';
-  if(T==='countdown'||T==='stopwatch') html+='<div class="chip-row"><div class="chip" id="pStart">▶ Iniciar</div><div class="chip" id="pPause">⏸ Pausar</div><div class="chip" id="pReset">↺ Zerar</div></div>';
-  if(T==='frame') html+='<label>Espessura<input type="range" id="pBw" min="2" max="60"></label>';
-  if(T==='gradient') html+='<label>Cor 1<input type="color" id="pC1"></label><label>Cor 2<input type="color" id="pC2"></label><label>Ângulo<input type="range" id="pAng" min="0" max="360"></label>';
-  if(T==='browser') html+='<label>URL<input id="pUrl" type="url"></label><label>Largura da página (px)<input type="number" id="pVw" min="200" step="10"></label><label>Altura da página (px)<input type="number" id="pVh" min="200" step="10"></label><label><input type="checkbox" id="pInt"> Interagir com a página (toques)</label><div class="chip-row"><div class="chip" id="pReload">↻ Recarregar</div></div>';
-  if(T==='screen') html+='<div class="chip-row"><div class="chip" id="pShare">🖥 Compartilhar de novo</div><div class="chip" id="pStopShare">⏹ Parar</div></div>';
-  html+='<label>Opacidade<input type="range" id="pOpacity" min="5" max="100"></label>';
+  if(T==='cam') html+='<label><input type="checkbox" id="pMirror"> Mirror</label><label>Device<select id="pCamDevice"><option>Loading...</option></select></label>';
+  if(T==='text'||T==='ticker'||T==='banner') html+='<label>Text<input id="pText"></label>';
+  if(['text','ticker','banner','clock','date','countdown','stopwatch','shape','frame'].includes(T)) html+='<label>Color<input type="color" id="pColor"></label>';
+  if(T==='banner') html+='<label>Background<input type="color" id="pBg"></label>';
+  if(T==='ticker') html+='<label>Seconds per loop<input type="range" id="pDur" min="3" max="40"></label>';
+  if(T==='countdown') html+='<label>Minutes<input type="number" id="pMin" min="0" step="0.5"></label>';
+  if(T==='countdown'||T==='stopwatch') html+='<div class="chip-row"><div class="chip" id="pStart">▶ Start</div><div class="chip" id="pPause">⏸ Pause</div><div class="chip" id="pReset">↺ Reset</div></div>';
+  if(T==='frame') html+='<label>Thickness<input type="range" id="pBw" min="2" max="60"></label>';
+  if(T==='gradient') html+='<label>Color 1<input type="color" id="pC1"></label><label>Color 2<input type="color" id="pC2"></label><label>Angle<input type="range" id="pAng" min="0" max="360"></label>';
+  if(T==='browser') html+='<label>URL<input id="pUrl" type="url"></label><label>Width (px)<input type="number" id="pVw" min="200" step="10"></label><label>Height (px)<input type="number" id="pVh" min="200" step="10"></label><label><input type="checkbox" id="pInt"> Interact</label><div class="chip-row"><div class="chip" id="pReload">↻ Refresh</div></div>';
+  if(T==='screen') html+='<div class="chip-row"><div class="chip" id="pShare">🖥 Share again</div><div class="chip" id="pStopShare">⏹ Stop</div></div>';
+  html+='<label>Opacity<input type="range" id="pOpacity" min="5" max="100"></label>';
   propPanel.innerHTML=html;
   const q=(id)=>propPanel.querySelector(id);
   const set=(id,fn)=>{ const n=q(id); if(n) fn(n); };
@@ -1361,7 +1430,7 @@ const ctxMenu=(x,y,items)=>{
 const place=(s,l,t,w,h)=>{ s.left=l+'%'; s.top=t+'%'; s.width=w+'%'; s.height=h+'%'; };
 const center=s=>{ const w=parseFloat(s.width),h=parseFloat(s.height); place(s,(100-w)/2,(100-h)/2,w,h); };
 const fit=s=>{ const W=baseRes[0],H=baseRes[1],wp=parseFloat(s.width)/100*W,hp=parseFloat(s.height)/100*H,k=Math.min(W/wp,H/hp),w=wp*k/W*100,h=hp*k/H*100; place(s,(100-w)/2,(100-h)/2,w,h); };
-const rename=s=>{ if(!s) return; const n=prompt('Nome da fonte:',srcLabel(s)); if(n){ s.label=n; if(selected===s.id) selLabel.textContent=n; refreshAll(); renderSourceList(); } };
+const rename=s=>{ if(!s) return; const n=prompt('Source name:',srcLabel(s)); if(n){ s.label=n; if(selected===s.id) selLabel.textContent=n; refreshAll(); renderSourceList(); } };
 const reorder=(s,top)=>{ const l=currentSources(),i=l.indexOf(s); l.splice(i,1); top?l.push(s):l.unshift(s); };
 const menuFor=(s,x,y)=>ctxMenu(x,y,[
   ['Renomear',()=>rename(s)],
@@ -1599,9 +1668,9 @@ const modal=document.querySelector('#settingsModal .modal'), btns=modal.querySel
 const addRow=(txt,el)=>{ const l=document.createElement('label'); l.append(txt,el); modal.insertBefore(l,btns); };
 const sel=(opts,val)=>{ const s=document.createElement('select'); opts.forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; s.appendChild(o); }); s.value=String(val); return s; };
 const br=sel([[2500000,'2.5 Mbps'],[5000000,'5 Mbps'],[8000000,'8 Mbps'],[12000000,'12 Mbps'],[20000000,'20 Mbps']],cfg.bitrate);
-const fm=sel([['auto','WebM (VP9)'],['vp8','WebM (VP8)'],['mp4','MP4 (se o navegador suportar)']],cfg.format);
-const ft=document.createElement('input'); ft.placeholder='ex: Arial, Impact (vazio = padrão)'; ft.value=cfg.font;
-addRow('Bitrate de vídeo',br); addRow('Formato de gravação',fm); addRow('Fonte dos textos',ft);
+const fm=sel([['auto','WebM (VP9)'],['vp8','WebM (VP8)'],['mp4','MP4 (if the browser supports it)']],cfg.format);
+const ft=document.createElement('input'); ft.placeholder='e.g. Arial, Impact (empty = default)'; ft.value=cfg.font;
+addRow('Video Bitrate',br); addRow('Recording Format',fm); addRow('Text Font',ft);
 $('setOk').addEventListener('click',()=>{
   cfg.bitrate=+br.value; cfg.format=fm.value; cfg.font=ft.value.replace(/[;{}<>]/g,'').trim();
   try{ localStorage.setItem(KEY,JSON.stringify(cfg)); }catch(e){}
@@ -1616,7 +1685,7 @@ const openProj=()=>{
   if(proj&&!proj.closed){ proj.focus(); return; }
   proj=window.open('','obsProjector','width=960,height=540');
   if(!proj){ alert('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
-  proj.document.title='Projetor - OBS';
+  proj.document.title='Windowed Projector (Preview)';
   proj.document.body.style.cssText='margin:0;background:#000;';
   const v=proj.document.createElement('video'); v.autoplay=true; v.muted=true; v.playsInline=true;
   v.style.cssText='width:100vw;height:100vh;object-fit:contain;display:block;';
@@ -1637,79 +1706,19 @@ if(scenes.some(sc=>sc.sources.some(s=>s.type==='cam'))) restoreCam();
 window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
 window.addEventListener('resize',()=>{ refreshAll(); fitStages(); });
 if(window.ResizeObserver){ const ro=new ResizeObserver(()=>fitStages()); ro.observe(document.getElementById('pbPreview').querySelector('.prev-outer')); ro.observe(document.getElementById('pbProgram').querySelector('.prev-outer')); }
-
-/* ===== OBS LITE – Addon: efeitos, áudio, replay, pausa, stats, atalhos, mídia, transições ===== */
-try{
-const Q=id=>document.getElementById(id), cs=()=>currentSources();
-const LS=(k,d)=>{try{return Object.assign(d,JSON.parse(localStorage.getItem(k)||'{}'));}catch(e){return d;}};
-const A=LS('obsA',{gain:0,gate:false,thr:-45,comp:false,ns:false,rbSec:30});
-const sv=()=>{try{localStorage.setItem('obsA',JSON.stringify(A));}catch(e){}};
-const dlFile=async(blob,name)=>{try{const d=(window.claude&&window.claude.use)?await window.claude.use('downloads'):null;
-  if(d){await d.save({filename:name,data:blob});}else{const u=URL.createObjectURL(blob);dl.href=u;dl.download=name;dl.click();}}
-  catch(e){alert('Não foi possível salvar: '+(e&&e.message||e));}};
-if(typeof LABELS==='object') LABELS.media='Mídia / Slideshow';
-
-/* ---------- chroma key (filtro SVG) + filtro combinado ---------- */
-const NS='http://www.w3.org/2000/svg', hold=document.createElementNS(NS,'svg');
-hold.setAttribute('width','0');hold.setAttribute('height','0');hold.style.position='absolute';document.body.appendChild(hold);
-const KEYS={green:[-1,2,-1],blue:[-1,-1,2],red:[2,-1,-1],magenta:[1,-2,1]};
-const ensureCK=s=>{const f=s.fx,id='ck-'+s.id;let n=hold.querySelector('#'+CSS.escape(id));
-  if(!n){n=document.createElementNS(NS,'filter');n.id=id;n.setAttribute('color-interpolation-filters','sRGB');
-    n.innerHTML='<feColorMatrix type="matrix" values=""/>';hold.appendChild(n);}
-  const k=.5+(f.cks??50)*.04,v=KEYS[f.ck]||KEYS.green;
-  n.firstChild.setAttribute('values','1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 '+(-k*v[0])+' '+(-k*v[1])+' '+(-k*v[2])+' 0 1');};
-const fxF=s=>{const f=s.fx;if(!f)return '';const a=[];
-  if(f.bri!=null&&f.bri!==100)a.push('brightness('+f.bri+'%)');
-  if(f.con!=null&&f.con!==100)a.push('contrast('+f.con+'%)');
-  if(f.sat!=null&&f.sat!==100)a.push('saturate('+f.sat+'%)');
-  if(f.hue)a.push('hue-rotate('+f.hue+'deg)');
-  if(f.ck){ensureCK(s);a.push('url(#ck-'+s.id+')');}
-  return a.join(' ');};
-
-/* ---------- mídia local / slideshow ---------- */
-const M=new Map();
-const nodeCss=n=>{n.style.cssText='width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;';};
-const mkMedia=(node,name)=>{const id=newId();M.set(id,{node});
-  pushSource({id,type:'media',left:'10%',top:'10%',width:'50%',height:'50%',label:name,opacity:1});};
-const pick=(acc,multi,cb)=>{const i=document.createElement('input');i.type='file';i.accept=acc;i.multiple=multi;
-  i.onchange=()=>{if(i.files.length)cb([...i.files]);};i.click();};
-const addVideo=()=>pick('video/*',false,fs=>{const v=document.createElement('video');v.src=URL.createObjectURL(fs[0]);
-  v.loop=true;v.muted=true;v.autoplay=true;v.playsInline=true;nodeCss(v);mkMedia(v,fs[0].name);});
-const addSlides=()=>pick('image/*',true,fs=>{const sec=+prompt('Segundos por imagem:','5')||5,us=fs.map(f=>URL.createObjectURL(f));
-  const im=new Image();let i=0;im.src=us[0];nodeCss(im);setInterval(()=>{i=(i+1)%us.length;im.src=us[i];},sec*1000);
-  mkMedia(im,'Slideshow ('+us.length+')');});
-const mediaFill=(el,s)=>{if(s.type!=='media')return;const m=M.get(s.id);
-  if(!m){el.textContent='🎞 Reabra o arquivo desta fonte';el.style.cssText+=';color:#aaa;display:flex;align-items:center;justify-content:center;text-align:center;';return;}
-  if(el.parentNode&&el.parentNode.id==='stageProgram')return;
-  if(m.node.parentNode!==el){el.appendChild(m.node);if(m.node.play)m.node.play().catch(()=>{});}};
-
-/* ---------- aplica efeitos no DOM ---------- */
-const applyFx=()=>{[Q('stagePreview'),Q('stageProgram')].forEach(st=>{[...st.querySelectorAll('.src')].forEach(el=>{
-  const s=el._src||cs().find(x=>x.id===el.dataset.id);if(!s)return;const f=s.fx||{};
-  el.style.filter=fxF(s);el.style.mixBlendMode=f.blend||'';
-  el.style.transform=(f.rot||f.fh||f.fv)?'rotate('+(f.rot||0)+'deg) scale('+(f.fh?-1:1)+','+(f.fv?-1:1)+')':'';
-  const cp=(f.cl||f.ct||f.cr||f.cb)?'inset('+(f.ct||0)+'% '+(f.cr||0)+'% '+(f.cb||0)+'% '+(f.cl||0)+'%)':'';
-  const kids=[...el.children].filter(c=>!c.classList.contains('rh')&&!c.classList.contains('h8'));el.style.clipPath=kids.length?'':cp;kids.forEach(c=>c.style.clipPath=cp);
-  mediaFill(el,s);});});};
-const _ra=refreshAll;refreshAll=function(){const r=_ra.apply(this,arguments);try{applyFx();}catch(e){console.error(e);}return r;};
-
-/* ---------- gravação/projetor: filtros + mídia no canvas ---------- */
-const drawMedia=(c,x)=>{const st=liveStageEl(),sr=st.getBoundingClientRect(),sx=c.width/sr.width,sy=c.height/sr.height;
-  liveScene().sources.forEach(s=>{if(s.type!=='media'||s.hidden)return;const m=M.get(s.id);if(!m)return;
-    const el=[...st.querySelectorAll('.src')].find(n=>n.dataset.id===s.id);if(!el)return;
-    const r=el.getBoundingClientRect(),n=m.node,nw=n.videoWidth||n.naturalWidth,nh=n.videoHeight||n.naturalHeight;if(!nw)return;
-    const w=r.width*sx,h=r.height*sy,X=(r.left-sr.left)*sx,Y=(r.top-sr.top)*sy,ar=nw/nh;let dw=w,dh=w/ar;if(dh>h){dh=h;dw=h*ar;}
-    x.save();x.globalAlpha=s.opacity??1;const f=fxF(s);if(f)x.filter=f;x.drawImage(n,X+(w-dw)/2,Y+(h-dh)/2,dw,dh);x.restore();});};
-const _c2=composeCanvas;
-composeCanvas=(c,x)=>{const L=liveScene().sources,old=L.map(s=>s.filter);
-  L.forEach(s=>{if(s.fx){const f=fxF(s);if(f)s.filter=((s.filter&&s.filter!=='none'?s.filter:'')+' '+f).trim();}});
-  try{_c2(c,x);}finally{L.forEach((s,i)=>s.filter=old[i]);}
-  try{drawMedia(c,x);}catch(e){}};
-
-/* ---------- painel flutuante genérico ---------- */
-const box=document.createElement('div');
-box.style.cssText='position:fixed;right:10px;bottom:60px;width:260px;max-height:70vh;overflow:auto;background:#2b2b30;border:1px solid #3d3d42;border-radius:4px;padding:10px;z-index:500;display:none;font-size:11px;color:#d6d6d9';
-document.body.appendChild(box);let tick=null;
-const show=(title,build)=>{clearInterval(tick);box.innerHTML='<b>'+title+'</b><span style="float:right;cursor:pointer">✕</span>';
-  box.lastChild.onclick=()=>{box.style.display='none';clearInterval(tick);};build();box.style.display='block';};
-const lab=(t,el)=>{const l=document.createElement('label');l.style.cssText='display:block;margin:6px 0';l.append(t);l.appendChild(el);box.appendChild(l);retu
+})();
+</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id), bar=$('menubar'), tt=$('titleText');
+/* --- hide addon buttons that OBS does not have in the menubar; keep them callable from menus --- */
+const extra=[...bar.querySelectorAll('.menu-btn:not([data-m])')]; extra.forEach(b=>b.style.display='none');
+const ex=t=>extra.find(b=>(b.title||'').startsWith(t));
+const key=(k,o)=>document.dispatchEvent(new KeyboardEvent('keydown',Object.assign({key:k,bubbles:true},o)));
+const settings=()=>$('settingsModal').classList.add('show');
+const part=(name,label)=>{ const re=new RegExp(name+': .*?( - Scenes:|$)'); const cur=(tt.textContent.match(new RegExp(name+': (.*?)( - Scenes:|$)'))||[])[1]||'Untitled';
+  const n=prompt(label,cur); if(!n) return; tt.textContent=tt.textContent.replace(re,(m,e)=>name+': '+n+e); window.dispatchEvent(new Event('pagehide')); };
+const panels=()=>[...document.querySelectorAll('#panels>.panel')];
+const dock=(i,name)=>({t:name,ck:()=>panels()[i].style.display!=='none',f:()=>{ const p=panels()[i]; p.style.display=p.style.display==='none'?'':'none'; }});
+const MENUS={
+ file:[{t:'Se
