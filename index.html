@@ -262,7 +262,11 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
   <div class="modal">
     <h3>Settings</h3>
     <label>Base (Canvas) Resolution
-      <select id="setRes"><option value="1280x720">1280x720</option><option value="1920x1080">1920x1080</option><option value="854x480">854x480</option></select>
+      <input id="setRes" list="resPresets" value="1280x720" placeholder="ex: 1600x900">
+      <datalist id="resPresets">
+        <option value="640x360"><option value="854x480"><option value="1280x720">
+        <option value="1920x1080"><option value="2560x1440"><option value="3840x2160">
+      </datalist>
     </label>
     <label>FPS
       <select id="setFps"><option value="30">30</option><option value="60">60</option></select>
@@ -682,8 +686,13 @@ const settingsModal=document.getElementById('settingsModal');
 document.getElementById('btnSettings').onclick=()=>settingsModal.classList.add('show');
 document.getElementById('setCancel').onclick=()=>settingsModal.classList.remove('show');
 document.getElementById('setOk').onclick=()=>{
-  const [w,h]=document.getElementById('setRes').value.split('x').map(Number);
+  const raw=document.getElementById('setRes').value.trim().toLowerCase();
+  const m=raw.match(/^(\d{2,5})\s*x\s*(\d{2,5})$/);
+  if(!m){ alert('Resolução inválida. Use o formato LARGURAxALTURA, por exemplo 1600x900.'); return; }
+  const w=parseInt(m[1]), h=parseInt(m[2]);
+  if(w<160||h<90||w>7680||h>4320){ alert('Use valores entre 160x90 e 7680x4320.'); return; }
   baseRes=[w,h]; fps=parseInt(document.getElementById('setFps').value);
+  document.getElementById('setRes').value=w+'x'+h;
   applyAspect();
   settingsModal.classList.remove('show');
 };
