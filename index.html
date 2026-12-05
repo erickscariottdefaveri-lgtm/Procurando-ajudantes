@@ -168,6 +168,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
   <div id="zoombar">
     <button id="zOut">－</button><span id="zLabel">100%</span><button id="zIn">＋</button>
     <select id="scaleMode"><option value="contain">Scale to Window</option><option value="1">Canvas Size (100%)</option></select>
+    <span id="resLabel" title="Clique para alterar manualmente" style="cursor:pointer;border:1px solid #3d3d42;border-radius:3px;padding:2px 6px;color:#9a9a9e;">1280x720</span>
     <button id="transBtn" style="display:none;margin-left:auto;">⇄ Transition</button>
   </div>
 
@@ -513,7 +514,9 @@ document.getElementById('filterChips').addEventListener('click',(e)=>{
 function applyAspect(){
   const ratio=baseRes[0]+'/'+baseRes[1];
   stagePreview.style.aspectRatio=ratio; stageProgram.style.aspectRatio=ratio;
+  document.getElementById('resLabel').textContent=baseRes[0]+'x'+baseRes[1];
 }
+document.getElementById('resLabel').onclick=()=>document.getElementById('settingsModal').classList.add('show');
 
 // ---------- Zoom ----------
 let zoom=1;
