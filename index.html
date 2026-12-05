@@ -42,22 +42,40 @@ main{flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden;
   position:relative; background:#000; flex:1; min-height:0;
   display:flex; align-items:center; justify-content:center; overflow:hidden;
 }
-#stage{position:relative; width:100%; height:100%; overflow:hidden;}
-#cam{width:100%;height:100%;object-fit:cover;display:block;background:#000;}
-#cam.hidden-cam{display:none;}
+#stage{position:relative; width:100%; height:100%; overflow:hidden; background:#000;}
+
 #placeholder{
   position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  color:var(--muted); font-size:13px; text-align:center; padding:20px; flex-direction:column; gap:10px;
+  color:var(--muted); font-size:13px; text-align:center; padding:20px; flex-direction:column; gap:10px; z-index:0;
 }
+
+/* ---- Movable / resizable sources ---- */
+.src{
+  position:absolute; touch-action:none; cursor:grab;
+}
+.src.selected{ box-shadow:0 0 0 1.5px var(--accent) inset; }
+.src .resize-handle{
+  position:absolute; width:20px; height:20px; right:-10px; bottom:-10px;
+  background:var(--accent); border-radius:50%; border:2px solid #fff;
+  touch-action:none; cursor:nwse-resize; display:none;
+}
+.src.selected .resize-handle{ display:block; }
+
+#camBox{ left:8%; top:8%; width:55%; height:55%; min-width:60px; min-height:60px; }
+#camBox.hidden-cam{ display:none; }
+#camBox video{ width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; border-radius:4px; }
+
 .overlay-el{
-  position:absolute; color:#fff; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8);
-  cursor:grab; user-select:none; touch-action:none; padding:2px 6px; white-space:nowrap;
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  color:#fff; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8);
+  user-select:none; min-width:50px; min-height:30px; width:140px; height:44px;
+  overflow:hidden; line-height:1.1; word-break:break-word;
 }
-.overlay-el.selected{outline:1.5px dashed var(--accent);}
+.overlay-el[contenteditable="true"]{ cursor:text; }
 
 #timer{
   position:absolute; top:10px; left:10px; background:rgba(0,0,0,.55); padding:3px 9px;
-  border-radius:20px; font-size:12px; font-variant-numeric:tabular-nums; display:none;
+  border-radius:20px; font-size:12px; font-variant-numeric:tabular-nums; display:none; z-index:50;
 }
 #timer.show{display:block;}
 
@@ -105,8 +123,6 @@ main{flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden;
   color:var(--text); font-size:13px;
 }
 a#dl-link{display:none;}
-
-.hint{font-size:11px;color:var(--muted);text-align:center;padding:6px 10px;}
 button{font-family:inherit;}
 </style>
 </head>
@@ -120,10 +136,13 @@ button{font-family:inherit;}
 <main>
   <div id="stage-wrap">
     <div id="stage">
-      <video id="cam" autoplay playsinline muted class="hidden-cam"></video>
       <div id="placeholder">
         <div style="font-size:30px;">📡</div>
         <div>Toque em "Câmera" abaixo para iniciar o preview</div>
+      </div>
+      <div id="camBox" class="src hidden-cam">
+        <video id="cam" autoplay playsinline muted></video>
+        <div class="resize-handle" data-handle="cam"></div>
       </div>
       <div id="timer">00:00</div>
     </div>
@@ -150,6 +169,7 @@ button{font-family:inherit;}
 (function(){
   const stage = document.getElementById('stage');
   const cam = document.getElementById('cam');
+  const camBox = document.getElementById('camBox');
   const placeholder = document.getElementById('placeholder');
   const scenesStrip = document.getElementById('scenes-strip');
   const recBtn = document.getElementById('rec-btn');
@@ -167,9 +187,76 @@ button{font-family:inherit;}
   let stream = null, micStream = null, facing = 'user';
   let mediaRecorder = null, chunks = [];
   let recording = false, timerInterval = null, seconds = 0;
-  let selectedOverlay = null;
+  let selectedEl = null;
 
-  // ---- Scenes ----
+  // ---------- Generic move + resize for any .src element ----------
+  function enableDragResize(el){
+    let mode = null, startX=0, startY=0, startLeft=0, startTop=0, startW=0, startH=0;
+
+    function pct(val, total){ return (val/total)*100; }
+
+    el.addEventListener('pointerdown', (e)=>{
+      const sr = stage.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      selectEl(el);
+      const handle = e.target.closest('.resize-handle');
+      mode = handle ? 'resize' : 'move';
+      startX = e.clientX; startY = e.clientY;
+      startLeft = r.left - sr.left; startTop = r.top - sr.top;
+      startW = r.width; startH = r.height;
+      el.setPointerCapture(e.pointerId);
+      e.stopPropagation();
+    });
+
+    el.addEventListener('pointermove', (e)=>{
+      if(!mode) return;
+      const sr = stage.getBoundingClientRect();
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if(mode === 'move'){
+        let nl = startLeft + dx, nt = startTop + dy;
+        nl = Math.max(0, Math.min(nl, sr.width - startW));
+        nt = Math.max(0, Math.min(nt, sr.height - startH));
+        el.style.left = pct(nl, sr.width) + '%';
+        el.style.top = pct(nt, sr.height) + '%';
+      } else if(mode === 'resize'){
+        const minW = parseFloat(getComputedStyle(el).minWidth) || 50;
+        const minH = parseFloat(getComputedStyle(el).minHeight) || 30;
+        let nw = Math.max(minW, startW + dx);
+        let nh = Math.max(minH, startH + dy);
+        nw = Math.min(nw, sr.width - startLeft);
+        nh = Math.min(nh, sr.height - startTop);
+        el.style.width = pct(nw, sr.width) + '%';
+        el.style.height = pct(nh, sr.height) + '%';
+        if(el.classList.contains('overlay-el')){
+          el.style.fontSize = Math.max(10, nh*0.42) + 'px';
+        }
+      }
+    });
+
+    function end(e){
+      if(mode && e.pointerId !== undefined){ try{ el.releasePointerCapture(e.pointerId); }catch(_){} }
+      mode = null;
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+
+  function selectEl(el){
+    document.querySelectorAll('.src').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedEl = el;
+  }
+
+  stage.addEventListener('pointerdown', (e)=>{
+    if(e.target === stage || e.target === placeholder || e.target.id === 'placeholder'){
+      document.querySelectorAll('.src').forEach(o => o.classList.remove('selected'));
+      selectedEl = null;
+    }
+  });
+
+  enableDragResize(camBox);
+
+  // ---------- Scenes ----------
   let scenes = [
     {name:'Cena 1', overlays:[]},
     {name:'Cena 2', overlays:[]}
@@ -215,82 +302,53 @@ button{font-family:inherit;}
     const els = stage.querySelectorAll('.overlay-el');
     scenes[i].overlays = Array.from(els).map(el => ({
       text: el.textContent,
-      left: el.style.left, top: el.style.top
+      left: el.style.left, top: el.style.top,
+      width: el.style.width, height: el.style.height,
+      fontSize: el.style.fontSize
     }));
   }
 
   function loadOverlaysFromScene(i){
     stage.querySelectorAll('.overlay-el').forEach(el => el.remove());
-    scenes[i].overlays.forEach(o => createOverlay(o.text, o.left, o.top));
-    selectedOverlay = null;
+    scenes[i].overlays.forEach(o => createOverlay(o.text, o));
+    selectedEl = (selectedEl && selectedEl.id === 'camBox') ? selectedEl : null;
   }
 
-  function createOverlay(text, left, top){
+  function createOverlay(text, opts){
+    opts = opts || {};
     const el = document.createElement('div');
-    el.className = 'overlay-el';
+    el.className = 'overlay-el src';
     el.contentEditable = true;
     el.textContent = text;
-    el.style.left = left || '20px';
-    el.style.top = top || '20px';
-    el.style.fontSize = '20px';
+    el.style.left = opts.left || '15%';
+    el.style.top = opts.top || '10%';
+    el.style.width = opts.width || '35%';
+    el.style.height = opts.height || '8%';
+    el.style.fontSize = opts.fontSize || '20px';
+    const handle = document.createElement('div');
+    handle.className = 'resize-handle';
+    handle.dataset.handle = 'overlay';
+    el.appendChild(handle);
     stage.appendChild(el);
-    makeDraggable(el);
-    el.addEventListener('pointerdown', (e)=>{
-      e.stopPropagation();
-      selectOverlay(el);
-    });
-    selectOverlay(el);
+    enableDragResize(el);
+    selectEl(el);
     return el;
   }
 
-  function selectOverlay(el){
-    stage.querySelectorAll('.overlay-el').forEach(o => o.classList.remove('selected'));
-    el.classList.add('selected');
-    selectedOverlay = el;
-  }
-
-  function makeDraggable(el){
-    let ox=0, oy=0, dragging=false;
-    el.addEventListener('pointerdown', (e)=>{
-      dragging = true;
-      const r = el.getBoundingClientRect();
-      ox = e.clientX - r.left; oy = e.clientY - r.top;
-      el.setPointerCapture(e.pointerId);
-    });
-    el.addEventListener('pointermove', (e)=>{
-      if(!dragging) return;
-      const sr = stage.getBoundingClientRect();
-      let nl = e.clientX - sr.left - ox;
-      let nt = e.clientY - sr.top - oy;
-      nl = Math.max(0, Math.min(nl, sr.width - el.offsetWidth));
-      nt = Math.max(0, Math.min(nt, sr.height - el.offsetHeight));
-      el.style.left = nl + 'px';
-      el.style.top = nt + 'px';
-    });
-    el.addEventListener('pointerup', ()=> dragging = false);
-  }
-
-  stage.addEventListener('pointerdown', (e)=>{
-    if(e.target === stage || e.target === cam || e.target === placeholder){
-      stage.querySelectorAll('.overlay-el').forEach(o => o.classList.remove('selected'));
-      selectedOverlay = null;
-    }
-  });
-
   textToggle.onclick = () => {
-    createOverlay('Texto', '30px', '30px');
+    createOverlay('Texto');
   };
 
   delOverlay.onclick = () => {
-    if(selectedOverlay){
-      selectedOverlay.remove();
-      selectedOverlay = null;
+    if(selectedEl && selectedEl.classList.contains('overlay-el')){
+      selectedEl.remove();
+      selectedEl = null;
     }
   };
 
   renderScenes();
 
-  // ---- Câmera ----
+  // ---------- Câmera ----------
   async function startCam(){
     try{
       if(stream){ stream.getTracks().forEach(t=>t.stop()); }
@@ -298,7 +356,7 @@ button{font-family:inherit;}
         video:{ facingMode: facing }, audio:false
       });
       cam.srcObject = stream;
-      cam.classList.remove('hidden-cam');
+      camBox.classList.remove('hidden-cam');
       placeholder.style.display = 'none';
       camToggle.classList.remove('off');
     }catch(err){
@@ -309,7 +367,7 @@ button{font-family:inherit;}
 
   function stopCam(){
     if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
-    cam.classList.add('hidden-cam');
+    camBox.classList.add('hidden-cam');
     placeholder.style.display = 'flex';
     placeholder.innerHTML = '<div style="font-size:30px;">📡</div><div>Toque em "Câmera" abaixo para iniciar o preview</div>';
     camToggle.classList.add('off');
@@ -339,7 +397,43 @@ button{font-family:inherit;}
     }
   };
 
-  // ---- Gravação ----
+  // ---------- Composição do frame (câmera + overlays na posição/tamanho reais) ----------
+  function drawComposedFrame(ctx, canvas){
+    const sr = stage.getBoundingClientRect();
+    const scaleX = canvas.width / sr.width;
+    const scaleY = canvas.height / sr.height;
+
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    if(stream && !camBox.classList.contains('hidden-cam')){
+      const r = camBox.getBoundingClientRect();
+      const x = (r.left - sr.left) * scaleX;
+      const y = (r.top - sr.top) * scaleY;
+      const w = r.width * scaleX;
+      const h = r.height * scaleY;
+      ctx.drawImage(cam, x, y, w, h);
+    }
+
+    stage.querySelectorAll('.overlay-el').forEach(el=>{
+      const r = el.getBoundingClientRect();
+      const x = (r.left - sr.left) * scaleX;
+      const y = (r.top - sr.top) * scaleY;
+      const w = r.width * scaleX;
+      const h = r.height * scaleY;
+      const fs = Math.max(10, h*0.42);
+      ctx.font = '700 ' + fs + 'px sans-serif';
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,.8)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(el.textContent, x + w/2, y + h/2, w);
+    });
+    ctx.shadowBlur = 0;
+  }
+
+  // ---------- Gravação ----------
   function updateTimer(){
     seconds++;
     const m = String(Math.floor(seconds/60)).padStart(2,'0');
@@ -350,32 +444,20 @@ button{font-family:inherit;}
   async function startRecording(){
     if(!stream){ await startCam(); if(!stream) return; }
 
-    // Compor stream da "stage" (vídeo) via canvas para incluir overlays de texto
+    const sr = stage.getBoundingClientRect();
     const canvas = document.createElement('canvas');
-    const videoW = cam.videoWidth || 720, videoH = cam.videoHeight || 1280;
-    canvas.width = videoW; canvas.height = videoH;
+    const targetW = 720;
+    canvas.width = targetW;
+    canvas.height = Math.round(targetW * (sr.height / sr.width));
     const ctx = canvas.getContext('2d');
 
     let drawing = true;
-    function draw(){
+    function loop(){
       if(!drawing) return;
-      ctx.drawImage(cam, 0, 0, canvas.width, canvas.height);
-      const sr = stage.getBoundingClientRect();
-      stage.querySelectorAll('.overlay-el').forEach(el=>{
-        const r = el.getBoundingClientRect();
-        const scaleX = canvas.width / sr.width;
-        const scaleY = canvas.height / sr.height;
-        const x = (r.left - sr.left) * scaleX;
-        const y = (r.top - sr.top) * scaleY + r.height*scaleY*0.75;
-        ctx.font = (20*scaleY) + 'px sans-serif';
-        ctx.fillStyle = '#fff';
-        ctx.shadowColor = 'rgba(0,0,0,.8)';
-        ctx.shadowBlur = 6;
-        ctx.fillText(el.textContent, x, y);
-      });
-      requestAnimationFrame(draw);
+      drawComposedFrame(ctx, canvas);
+      requestAnimationFrame(loop);
     }
-    draw();
+    loop();
 
     const canvasStream = canvas.captureStream(30);
     let tracks = [...canvasStream.getVideoTracks()];
@@ -427,21 +509,13 @@ button{font-family:inherit;}
 
   snapBtn.onclick = () => {
     if(!stream){ alert('Ligue a câmera primeiro.'); return; }
-    const canvas = document.createElement('canvas');
-    canvas.width = cam.videoWidth; canvas.height = cam.videoHeight;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(cam, 0, 0, canvas.width, canvas.height);
     const sr = stage.getBoundingClientRect();
-    stage.querySelectorAll('.overlay-el').forEach(el=>{
-      const r = el.getBoundingClientRect();
-      const scaleX = canvas.width / sr.width;
-      const scaleY = canvas.height / sr.height;
-      const x = (r.left - sr.left) * scaleX;
-      const y = (r.top - sr.top) * scaleY + r.height*scaleY*0.75;
-      ctx.font = (20*scaleY) + 'px sans-serif';
-      ctx.fillStyle = '#fff';
-      ctx.fillText(el.textContent, x, y);
-    });
+    const canvas = document.createElement('canvas');
+    const targetW = 1080;
+    canvas.width = targetW;
+    canvas.height = Math.round(targetW * (sr.height / sr.width));
+    const ctx = canvas.getContext('2d');
+    drawComposedFrame(ctx, canvas);
     canvas.toBlob(blob=>{
       const url = URL.createObjectURL(blob);
       dlLink.href = url;
