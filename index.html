@@ -28,7 +28,32 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 .prevbox:last-child{border-right:none;}
 .prevlabel{font-size:10px;color:#8a8a8e;text-align:center;padding:2px;background:#161618;display:none;}
 #studioMode .prevlabel{display:block;}
-.prev-outer{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:10px;min-height:0;}
+.prev-outer{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:10px;min-height:60px;}
+@media (max-height:560px){
+  #titlebar{padding:2px 6px;font-size:11px;}
+  #menubar{padding:2px 4px;overflow-x:auto;}
+  .menu-btn{padding:2px 6px;font-size:11px;}
+  #zoombar{padding:3px 6px;gap:6px;}
+  #srcbar{padding:3px 6px;}
+  #panels{height:104px;}
+  .panel{min-width:120px;}
+  .panel-head{padding:2px 6px;font-size:10px;}
+  .panel-foot{padding:2px;}
+  .panel-foot button{width:19px;height:19px;font-size:11px;}
+  .ctrl-body{padding:4px;gap:4px;}
+  .ctrl-body button{padding:4px;font-size:9px;}
+  .track{padding:3px 6px;}
+  .st-body{padding:3px 6px;}
+  .st-row{margin-bottom:4px;}
+  .prevlabel{font-size:9px;padding:1px;}
+  .prev-outer{padding:4px;min-height:50px;}
+  #statusbar{padding:2px 8px;font-size:9px;gap:10px;}
+}
+@media (max-height:420px){
+  #panels{height:88px;}
+  .ctrl-body button{font-size:8px;padding:3px;}
+  .panel-head{display:none;}
+}
 .stage{position:relative;width:100%;height:100%;background:#000;overflow:hidden;transform-origin:center;}
 .src{position:absolute;touch-action:none;cursor:grab;}
 .src.selected{box-shadow:0 0 0 1.5px #5b8def inset;}
@@ -577,8 +602,14 @@ document.getElementById('btnRec').onclick=async ()=>{
     let mime='video/webm;codecs=vp9,opus'; if(!MediaRecorder.isTypeSupported(mime)) mime='video/webm';
     mediaRecorder=new MediaRecorder(mixed,{mimeType:mime});
     mediaRecorder.ondataavailable=e=>{ if(e.data.size>0) chunks.push(e.data); };
-    mediaRecorder.onstop=()=>{ drawing=false; const blob=new Blob(chunks,{type:'video/webm'});
-      const url=URL.createObjectURL(blob); dl.href=url; dl.download='obs-gravacao-'+Date.now()+'.webm'; dl.click(); };
+    mediaRecorder.onstop=async ()=>{ drawing=false; const blob=new Blob(chunks,{type:'video/webm'});
+      const fname='obs-gravacao-'+Date.now()+'.webm';
+      try{
+        const downloads = (window.claude && window.claude.use) ? await window.claude.use('downloads') : null;
+        if(downloads){ await downloads.save({filename:fname, data:blob}); }
+        else { const url=URL.createObjectURL(blob); dl.href=url; dl.download=fname; dl.click(); }
+      }catch(err){ alert('Não foi possível salvar a gravação: '+(err && err.message ? err.message : err)); }
+    };
     mediaRecorder.start();
     recording=true; secs=0; document.getElementById('recTime').textContent='00:00:00'; document.getElementById('recInd').classList.add('on');
     timerI=setInterval(()=>{ secs++; const h=String(Math.floor(secs/3600)).padStart(2,'0'); const m=String(Math.floor(secs/60)%60).padStart(2,'0'); const s=String(secs%60).padStart(2,'0'); document.getElementById('recTime').textContent=h+':'+m+':'+s; },1000);
@@ -671,6 +702,8 @@ document.getElementById('btnClose').onclick=()=>{ if(confirm('Fechar o OBS?')) l
 
 // ---------- init ----------
 renderScenes(); renderSourceList(); refreshAll(); applyZoom();
+window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
+window.addEventListener('resize',()=>{ refreshAll(); });
 })();
 </script>
 </body>
