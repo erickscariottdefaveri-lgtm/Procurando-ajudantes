@@ -118,11 +118,16 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 .modal button{background:#2b2b30;border:1px solid #3d3d42;color:#d6d6d9;border-radius:3px;padding:5px 12px;}
 </style>
 </head>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["camera","microphone"]}</script>
 <body>
 
 <div id="titlebar">
   <div id="titleText">⚫ OBS 31.1.2 - Profile: Untitled - Scenes: Untitled</div>
-  <div class="win"><span id="btnMin">—</span><span id="btnMax">▢</span><span id="btnClose">✕</span></div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <div id="installBtn" style="display:none;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.5);
+      border-radius:4px;padding:3px 10px;font-size:11px;cursor:pointer;white-space:nowrap;">⬇ Instalar app</div>
+    <div class="win"><span id="btnMin">—</span><span id="btnMax">▢</span><span id="btnClose">✕</span></div>
+  </div>
 </div>
 <div id="menubar">
   <div class="menu-btn" data-m="file">File</div>
@@ -694,6 +699,30 @@ function togglePanel(i){
 document.getElementById('btnMax').onclick=()=>{ document.fullscreenElement? document.exitFullscreen():document.documentElement.requestFullscreen(); };
 document.getElementById('btnMin').onclick=()=>alert('Minimizar não é possível em uma página web.');
 document.getElementById('btnClose').onclick=()=>{ if(confirm('Fechar o OBS?')) location.reload(); };
+
+// ---------- Instalar como app desktop (Claude Desktop) ----------
+(async function setupInstall(){
+  const btn=document.getElementById('installBtn');
+  if(!(window.claude && window.claude.use)){ return; }
+  let desktop;
+  try{ desktop=await window.claude.use('desktop'); }catch(e){ return; }
+  if(!desktop){ return; }
+  if(desktop.fs){ return; } // já rodando dentro do app instalado
+  async function refresh(){
+    let state;
+    try{ state=await desktop.install.state(); }catch(e){ btn.style.display='none'; return; }
+    if(state==='available'){
+      btn.style.display='inline-block'; btn.textContent='⬇ Instalar app';
+      btn.onclick=()=>{ desktop.install.request().then(refresh, err=>alert('Não foi possível instalar: '+err.message)); };
+    } else if(state==='installed' && desktop.install.open){
+      btn.style.display='inline-block'; btn.textContent='↗ Abrir app';
+      btn.onclick=()=>{ desktop.install.open().then(refresh, err=>alert('Não foi possível abrir: '+err.message)); };
+    } else {
+      btn.style.display='none';
+    }
+  }
+  refresh();
+})();
 
 // ---------- init ----------
 renderScenes(); renderSourceList(); refreshAll(); applyZoom();
