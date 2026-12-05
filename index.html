@@ -2,527 +2,296 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>OBS Mobile</title>
+<title>OBS 31.1.2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{
-  --bg:#1a1b1e; --panel:#242528; --panel2:#2d2e32; --accent:#5b5fef;
-  --accent2:#44b36a; --danger:#e5484d; --text:#eceef1; --muted:#9a9ba3; --border:#38393d;
-  color-scheme: dark;
-}
-@media (prefers-color-scheme: light){
-  :root:not([data-theme="dark"]){
-    --bg:#1a1b1e; --panel:#242528; --panel2:#2d2e32; --text:#eceef1; --muted:#9a9ba3; --border:#38393d;
-  }
-}
+:root{color-scheme:dark;}
 *{box-sizing:border-box;}
 html,body{height:100%;margin:0;}
 body{
-  background:var(--bg); color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  padding-top:env(safe-area-inset-top,0px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
-  display:flex; flex-direction:column; height:100%;
-  overflow:hidden;
+  background:#1b1b1e;color:#d6d6d9;font-family:"Segoe UI",Arial,sans-serif;font-size:12px;
+  display:flex;flex-direction:column;height:100%;overflow:hidden;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 }
-header{
-  display:flex; align-items:center; justify-content:space-between;
-  padding:10px 14px; background:var(--panel2); border-bottom:1px solid var(--border);
-  flex-shrink:0;
-}
-header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.3px;}
-.rec-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block;margin-right:6px;}
-.rec-dot.live{background:var(--danger);box-shadow:0 0 0 0 rgba(229,72,77,.6);animation:pulse 1.4s infinite;}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.5);}70%{box-shadow:0 0 0 8px rgba(229,72,77,0);}100%{box-shadow:0 0 0 0 rgba(229,72,77,0);}}
-#status{font-size:11px;color:var(--muted);display:flex;align-items:center;}
-
-main{flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden;}
-
-#stage-wrap{
-  position:relative; background:#000; flex:1; min-height:0;
-  display:flex; align-items:center; justify-content:center; overflow:hidden;
-}
-#stage{position:relative; width:100%; height:100%; overflow:hidden; background:#000;}
-
-#placeholder{
-  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  color:var(--muted); font-size:13px; text-align:center; padding:20px; flex-direction:column; gap:10px; z-index:0;
-}
-
-/* ---- Movable / resizable sources ---- */
-.src{
-  position:absolute; touch-action:none; cursor:grab;
-}
-.src.selected{ box-shadow:0 0 0 1.5px var(--accent) inset; }
-.src .resize-handle{
-  position:absolute; width:20px; height:20px; right:-10px; bottom:-10px;
-  background:var(--accent); border-radius:50%; border:2px solid #fff;
-  touch-action:none; cursor:nwse-resize; display:none;
-}
-.src.selected .resize-handle{ display:block; }
-
-#camBox{ left:8%; top:8%; width:55%; height:55%; min-width:60px; min-height:60px; }
-#camBox.hidden-cam{ display:none; }
-#camBox video{ width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; border-radius:4px; }
-
-.overlay-el{
-  display:flex; align-items:center; justify-content:center; text-align:center;
-  color:#fff; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.8);
-  user-select:none; min-width:50px; min-height:30px; width:140px; height:44px;
-  overflow:hidden; line-height:1.1; word-break:break-word;
-}
-.overlay-el[contenteditable="true"]{ cursor:text; }
-
-#timer{
-  position:absolute; top:10px; left:10px; background:rgba(0,0,0,.55); padding:3px 9px;
-  border-radius:20px; font-size:12px; font-variant-numeric:tabular-nums; display:none; z-index:50;
-}
-#timer.show{display:block;}
-
-#scenes-strip{
-  display:flex; gap:8px; padding:10px; overflow-x:auto; background:var(--panel);
-  border-top:1px solid var(--border); border-bottom:1px solid var(--border); flex-shrink:0;
-}
-.scene-chip{
-  flex-shrink:0; min-width:70px; padding:8px 12px; background:var(--panel2); border-radius:10px;
-  font-size:12px; text-align:center; border:1px solid var(--border); color:var(--muted);
-}
-.scene-chip.active{border-color:var(--accent); color:var(--text); background:#2a2b52;}
-.scene-chip input{
-  background:none;border:none;color:inherit;font-size:12px;text-align:center;width:100%;outline:none;
-}
-#add-scene{
-  flex-shrink:0; width:44px; display:flex; align-items:center; justify-content:center;
-  background:var(--panel2); border-radius:10px; color:var(--muted); font-size:18px; border:1px dashed var(--border);
-}
-
-#tools{
-  display:flex; gap:8px; padding:10px 12px; overflow-x:auto; background:var(--panel); flex-shrink:0;
-}
-.tool-btn{
-  flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:4px;
-  background:var(--panel2); border:1px solid var(--border); border-radius:12px;
-  padding:9px 12px; color:var(--text); font-size:10px; min-width:58px;
-}
-.tool-btn.off{color:var(--muted); opacity:.55;}
-.tool-btn .ic{font-size:17px;}
-
-#bottom-bar{
-  display:flex; align-items:center; justify-content:space-between; gap:10px;
-  padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px)); background:var(--panel2);
-  border-top:1px solid var(--border); flex-shrink:0;
-}
-#rec-btn{
-  flex:1; display:flex; align-items:center; justify-content:center; gap:8px;
-  padding:13px; border-radius:12px; border:none; font-weight:700; font-size:14px;
-  background:var(--danger); color:#fff;
-}
-#rec-btn.recording{background:var(--panel); color:var(--danger); border:1.5px solid var(--danger);}
-#snap-btn{
-  padding:13px 16px; border-radius:12px; border:1px solid var(--border); background:var(--panel);
-  color:var(--text); font-size:13px;
-}
-a#dl-link{display:none;}
-button{font-family:inherit;}
+/* title bar */
+#titlebar{background:#8785c9;color:#fff;display:flex;align-items:center;justify-content:space-between;
+  padding:4px 8px;flex-shrink:0;font-size:12px;}
+#titlebar .left{display:flex;align-items:center;gap:6px;}
+#titlebar .win{display:flex;gap:10px;font-size:13px;opacity:.9;}
+/* menu bar */
+#menubar{background:#232327;display:flex;gap:16px;padding:4px 10px;flex-shrink:0;font-size:12px;
+  border-bottom:1px solid #000;}
+#menubar span{cursor:default;color:#c7c7cb;}
+main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+/* preview */
+#preview-wrap{flex:1;background:#101012;display:flex;align-items:center;justify-content:center;min-height:0;padding:14px;}
+#preview{position:relative;width:100%;height:100%;max-width:100%;background:#000;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;}
+#preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;}
+#preview.has-src video{display:block;}
+#zoombar{display:flex;align-items:center;gap:10px;padding:5px 10px;background:#1b1b1e;flex-shrink:0;
+  border-top:1px solid #000;}
+#zoombar button{background:none;border:1px solid #3d3d42;color:#c7c7cb;border-radius:3px;width:20px;height:20px;}
+#zoombar select{background:#232327;color:#c7c7cb;border:1px solid #3d3d42;font-size:11px;}
+#srcbar{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#202023;
+  border-top:1px solid #000;border-bottom:1px solid #000;flex-shrink:0;}
+#srcbar button{background:#2b2b30;border:1px solid #3d3d42;color:#d6d6d9;border-radius:3px;padding:4px 10px;font-size:11px;}
+/* panels row */
+#panels{display:flex;flex-shrink:0;height:180px;overflow-x:auto;background:#1b1b1e;}
+.panel{display:flex;flex-direction:column;border-right:1px solid #000;min-width:150px;flex-shrink:0;}
+.panel.grow{flex:1;}
+.panel-head{background:#232327;padding:4px 8px;font-size:11px;color:#b9b9bd;border-bottom:1px solid #000;
+  display:flex;justify-content:space-between;}
+.panel-body{flex:1;overflow:auto;padding:4px;}
+.panel-foot{display:flex;gap:4px;padding:4px;border-top:1px solid #2c2c30;}
+.panel-foot button{background:#2b2b30;border:1px solid #3d3d42;color:#c7c7cb;border-radius:3px;
+  width:22px;height:22px;font-size:12px;}
+.scene-item{padding:5px 8px;border-radius:2px;cursor:pointer;}
+.scene-item.sel{background:#2e5f9e;color:#fff;}
+.empty-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;color:#88888d;text-align:center;font-size:11px;padding:10px;}
+.empty-state .q{width:34px;height:34px;border:2px solid #55555c;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-size:16px;}
+.src-item{padding:5px 8px;border-radius:2px;display:flex;align-items:center;gap:6px;cursor:pointer;}
+.src-item.sel{background:#2e5f9e;color:#fff;}
+/* audio mixer */
+.track{padding:6px 8px;border-bottom:1px solid #2a2a2e;}
+.track-top{display:flex;justify-content:space-between;color:#c7c7cb;margin-bottom:3px;}
+.meter{height:7px;border-radius:2px;background:linear-gradient(90deg,#3dbf63 0%,#3dbf63 60%,#e0c23d 80%,#e04f4f 100%);
+  position:relative;margin-bottom:3px;}
+.meter::after{content:"";position:absolute;right:0;top:0;bottom:0;width:30%;background:#1b1b1e;}
+.vol-row{display:flex;align-items:center;gap:6px;}
+.vol-row input[type=range]{flex:1;}
+/* scene transitions */
+.st-body{padding:6px 8px;}
+.st-row{display:flex;align-items:center;gap:6px;margin-bottom:8px;}
+.st-row select,.st-row input{background:#2b2b30;border:1px solid #3d3d42;color:#d6d6d9;border-radius:3px;
+  padding:3px 5px;font-size:11px;}
+.st-row select{flex:1;}
+.st-row input{width:55px;}
+/* controls */
+.ctrl-body{display:flex;flex-direction:column;gap:6px;padding:8px;}
+.ctrl-body button{background:#2b2b30;border:1px solid #3d3d42;color:#d6d6d9;border-radius:3px;
+  padding:7px;font-size:11px;font-weight:600;cursor:pointer;}
+.ctrl-body button.active{background:#8b2f2f;border-color:#b23c3c;color:#fff;}
+.ctrl-row{display:flex;gap:6px;}
+.ctrl-row button{flex:1;}
+.ctrl-row .gear{flex:0 0 28px;}
+/* status bar */
+#statusbar{display:flex;justify-content:flex-end;gap:14px;padding:3px 10px;background:#1b1b1e;
+  border-top:1px solid #000;color:#9a9a9e;font-size:10px;flex-shrink:0;}
+#statusbar .rec-ind{color:#e04f4f;display:none;}
+#statusbar .rec-ind.on{display:inline;}
+.menu-pop{position:absolute;background:#2b2b30;border:1px solid #3d3d42;border-radius:3px;
+  padding:4px;z-index:50;font-size:11px;}
+.menu-pop div{padding:5px 10px;cursor:pointer;white-space:nowrap;}
+.menu-pop div:hover{background:#3a3a40;}
 </style>
 </head>
 <body>
 
-<header>
-  <h1>🎥 OBS Mobile</h1>
-  <div id="status"><span class="rec-dot" id="recDot"></span><span id="statusText">parado</span></div>
-</header>
+<div id="titlebar">
+  <div class="left">⚫ OBS 31.1.2 - Profile: Untitled - Scenes: Untitled</div>
+  <div class="win">—&nbsp;&nbsp;▢&nbsp;&nbsp;✕</div>
+</div>
+<div id="menubar">
+  <span>File</span><span>Edit</span><span>View</span><span>Docks</span><span>Profile</span>
+  <span>Scene Collection</span><span>Tools</span><span>Help</span>
+</div>
 
 <main>
-  <div id="stage-wrap">
-    <div id="stage">
-      <div id="placeholder">
-        <div style="font-size:30px;">📡</div>
-        <div>Toque em "Câmera" abaixo para iniciar o preview</div>
-      </div>
-      <div id="camBox" class="src hidden-cam">
-        <video id="cam" autoplay playsinline muted></video>
-        <div class="resize-handle" data-handle="cam"></div>
-      </div>
-      <div id="timer">00:00</div>
+  <div id="preview-wrap">
+    <div id="preview">
+      <video id="cam" autoplay playsinline muted></video>
     </div>
   </div>
 
-  <div id="scenes-strip"></div>
+  <div id="zoombar">
+    <button id="zOut">－</button><span id="zLabel">43%</span><button id="zIn">＋</button>
+    <select><option>Scale to Window</option><option>Canvas Size</option><option>Output Size</option></select>
+  </div>
 
-  <div id="tools">
-    <div class="tool-btn" id="camToggle"><span class="ic">🎥</span>Câmera</div>
-    <div class="tool-btn off" id="micToggle"><span class="ic">🎤</span>Mic</div>
-    <div class="tool-btn" id="textToggle"><span class="ic">🔤</span>Texto</div>
-    <div class="tool-btn" id="flipCam"><span class="ic">🔄</span>Girar</div>
-    <div class="tool-btn" id="delOverlay"><span class="ic">🗑️</span>Remover</div>
+  <div id="srcbar">
+    <span id="selLabel">No source selected</span>
+    <div style="display:flex;gap:6px;">
+      <button>⚙ Properties</button><button>▤ Filters</button>
+    </div>
+  </div>
+
+  <div id="panels">
+    <div class="panel" style="width:150px;">
+      <div class="panel-head"><span>Scenes</span><span>▤</span></div>
+      <div class="panel-body" id="sceneList"></div>
+      <div class="panel-foot">
+        <button id="addScene">＋</button><button>－</button><button>⧉</button><button>˄</button><button>˅</button>
+      </div>
+    </div>
+
+    <div class="panel grow" style="position:relative;">
+      <div class="panel-head"><span>Sources</span><span>▤</span></div>
+      <div class="panel-body" id="sourcesBody">
+        <div class="empty-state" id="srcEmpty">
+          <div class="q">?</div>
+          <div>You don't have any sources.<br>Click the + button below,<br>or right click here to add one.</div>
+        </div>
+        <div id="sourcesList" style="display:none;"></div>
+      </div>
+      <div class="panel-foot" style="position:relative;">
+        <button id="addSrcBtn">＋</button><button id="rmSrcBtn">－</button><button>⚙</button><button>˄</button><button>˅</button>
+      </div>
+    </div>
+
+    <div class="panel" style="width:210px;">
+      <div class="panel-head"><span>Audio Mixer</span><span>▤</span></div>
+      <div class="panel-body" style="padding:0;">
+        <div class="track">
+          <div class="track-top"><span>Desktop Audio</span><span>0.0 dB</span></div>
+          <div class="meter"></div>
+          <div class="vol-row"><span>🔊</span><input type="range" value="85"><span>⋮</span></div>
+        </div>
+        <div class="track">
+          <div class="track-top"><span>Mic/Aux</span><span>0.0 dB</span></div>
+          <div class="meter"></div>
+          <div class="vol-row"><span>🔊</span><input type="range" value="70"><span>⋮</span></div>
+        </div>
+      </div>
+      <div class="panel-foot"><button>⚙</button><button>⋮</button></div>
+    </div>
+
+    <div class="panel" style="width:170px;">
+      <div class="panel-head"><span>Scene Transitions</span><span>▤</span></div>
+      <div class="st-body">
+        <div class="st-row"><select><option>Fade</option><option>Cut</option><option>Swipe</option></select></div>
+        <div class="st-row"><span>Duration</span><input value="300 ms"></div>
+      </div>
+      <div class="panel-foot"><button>＋</button><button>🗑</button><button>⋮</button></div>
+    </div>
+
+    <div class="panel" style="width:170px;">
+      <div class="panel-head"><span>Controls</span><span>▤</span></div>
+      <div class="ctrl-body">
+        <button id="btnStream">Start Streaming</button>
+        <button id="btnRec">Start Recording</button>
+        <div class="ctrl-row">
+          <button id="btnVCam">Start Virtual Camera</button><button class="gear">⚙</button>
+        </div>
+        <button id="btnStudio">Studio Mode</button>
+        <button id="btnSettings">Settings</button>
+      </div>
+    </div>
   </div>
 </main>
 
-<div id="bottom-bar">
-  <button id="rec-btn">● Iniciar Gravação</button>
-  <button id="snap-btn">📸</button>
+<div id="statusbar">
+  <span>📶</span><span class="rec-ind" id="recInd">● REC <span id="recTime">00:00:00</span></span>
+  <span>⬤ 00:00:00</span><span>CPU 0.3%</span><span>30.00 / 30.00 FPS</span>
 </div>
-<a id="dl-link"></a>
+<a id="dl" style="display:none;"></a>
 
 <script>
 (function(){
-  const stage = document.getElementById('stage');
-  const cam = document.getElementById('cam');
-  const camBox = document.getElementById('camBox');
-  const placeholder = document.getElementById('placeholder');
-  const scenesStrip = document.getElementById('scenes-strip');
-  const recBtn = document.getElementById('rec-btn');
-  const snapBtn = document.getElementById('snap-btn');
-  const camToggle = document.getElementById('camToggle');
-  const micToggle = document.getElementById('micToggle');
-  const textToggle = document.getElementById('textToggle');
-  const flipCam = document.getElementById('flipCam');
-  const delOverlay = document.getElementById('delOverlay');
-  const timerEl = document.getElementById('timer');
-  const recDot = document.getElementById('recDot');
-  const statusText = document.getElementById('statusText');
-  const dlLink = document.getElementById('dl-link');
+  const cam=document.getElementById('cam'), preview=document.getElementById('preview');
+  const srcEmpty=document.getElementById('srcEmpty'), sourcesList=document.getElementById('sourcesList');
+  const addSrcBtn=document.getElementById('addSrcBtn'), sourcesBody=document.getElementById('sourcesBody');
+  const selLabel=document.getElementById('selLabel');
+  const btnRec=document.getElementById('btnRec'), btnStream=document.getElementById('btnStream');
+  const btnVCam=document.getElementById('btnVCam'), btnStudio=document.getElementById('btnStudio');
+  const recInd=document.getElementById('recInd'), recTime=document.getElementById('recTime');
+  const dl=document.getElementById('dl');
+  const zIn=document.getElementById('zIn'), zOut=document.getElementById('zOut'), zLabel=document.getElementById('zLabel');
 
-  let stream = null, micStream = null, facing = 'user';
-  let mediaRecorder = null, chunks = [];
-  let recording = false, timerInterval = null, seconds = 0;
-  let selectedEl = null;
+  let zoom=43, stream=null, mediaRecorder=null, chunks=[], recording=false, secs=0, timerI=null;
 
-  // ---------- Generic move + resize for any .src element ----------
-  function enableDragResize(el){
-    let mode = null, startX=0, startY=0, startLeft=0, startTop=0, startW=0, startH=0;
+  zIn.onclick=()=>{zoom=Math.min(200,zoom+5);zLabel.textContent=zoom+'%';};
+  zOut.onclick=()=>{zoom=Math.max(10,zoom-5);zLabel.textContent=zoom+'%';};
 
-    function pct(val, total){ return (val/total)*100; }
-
-    el.addEventListener('pointerdown', (e)=>{
-      const sr = stage.getBoundingClientRect();
-      const r = el.getBoundingClientRect();
-      selectEl(el);
-      const handle = e.target.closest('.resize-handle');
-      mode = handle ? 'resize' : 'move';
-      startX = e.clientX; startY = e.clientY;
-      startLeft = r.left - sr.left; startTop = r.top - sr.top;
-      startW = r.width; startH = r.height;
-      el.setPointerCapture(e.pointerId);
-      e.stopPropagation();
+  // Scenes
+  const scenes=['Scene'];
+  function renderScenes(){
+    const el=document.getElementById('sceneList'); el.innerHTML='';
+    scenes.forEach((s,i)=>{
+      const d=document.createElement('div'); d.className='scene-item'+(i===0?' sel':'');
+      d.textContent=s; el.appendChild(d);
     });
-
-    el.addEventListener('pointermove', (e)=>{
-      if(!mode) return;
-      const sr = stage.getBoundingClientRect();
-      const dx = e.clientX - startX, dy = e.clientY - startY;
-      if(mode === 'move'){
-        let nl = startLeft + dx, nt = startTop + dy;
-        nl = Math.max(0, Math.min(nl, sr.width - startW));
-        nt = Math.max(0, Math.min(nt, sr.height - startH));
-        el.style.left = pct(nl, sr.width) + '%';
-        el.style.top = pct(nt, sr.height) + '%';
-      } else if(mode === 'resize'){
-        const minW = parseFloat(getComputedStyle(el).minWidth) || 50;
-        const minH = parseFloat(getComputedStyle(el).minHeight) || 30;
-        let nw = Math.max(minW, startW + dx);
-        let nh = Math.max(minH, startH + dy);
-        nw = Math.min(nw, sr.width - startLeft);
-        nh = Math.min(nh, sr.height - startTop);
-        el.style.width = pct(nw, sr.width) + '%';
-        el.style.height = pct(nh, sr.height) + '%';
-        if(el.classList.contains('overlay-el')){
-          el.style.fontSize = Math.max(10, nh*0.42) + 'px';
-        }
-      }
-    });
-
-    function end(e){
-      if(mode && e.pointerId !== undefined){ try{ el.releasePointerCapture(e.pointerId); }catch(_){} }
-      mode = null;
-    }
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
   }
+  renderScenes();
+  document.getElementById('addScene').onclick=()=>{scenes.push('Scene '+scenes.length);renderScenes();};
 
-  function selectEl(el){
-    document.querySelectorAll('.src').forEach(o => o.classList.remove('selected'));
-    el.classList.add('selected');
-    selectedEl = el;
-  }
-
-  stage.addEventListener('pointerdown', (e)=>{
-    if(e.target === stage || e.target === placeholder || e.target.id === 'placeholder'){
-      document.querySelectorAll('.src').forEach(o => o.classList.remove('selected'));
-      selectedEl = null;
-    }
+  // Sources: add menu
+  addSrcBtn.addEventListener('click',(e)=>{
+    document.querySelectorAll('.menu-pop').forEach(m=>m.remove());
+    const m=document.createElement('div'); m.className='menu-pop';
+    m.style.bottom='34px'; m.style.left='8px';
+    m.innerHTML='<div data-t="cam">🎥 Video Capture Device</div><div data-t="text">🔤 Text (GDI+)</div>';
+    sourcesBody.parentElement.appendChild(m);
+    m.onclick=(ev)=>{
+      const t=ev.target.closest('div').dataset.t;
+      if(t==='cam') addCamSource();
+      if(t==='text') addTextSource();
+      m.remove();
+    };
+    setTimeout(()=>document.addEventListener('click',function off(ev){
+      if(!m.contains(ev.target)){m.remove();document.removeEventListener('click',off);}
+    }),0);
+    e.stopPropagation();
   });
 
-  enableDragResize(camBox);
-
-  // ---------- Scenes ----------
-  let scenes = [
-    {name:'Cena 1', overlays:[]},
-    {name:'Cena 2', overlays:[]}
-  ];
-  let activeScene = 0;
-
-  function renderScenes(){
-    scenesStrip.innerHTML = '';
-    scenes.forEach((s, i) => {
-      const chip = document.createElement('div');
-      chip.className = 'scene-chip' + (i === activeScene ? ' active' : '');
-      chip.textContent = s.name;
-      chip.onclick = () => switchScene(i);
-      chip.ondblclick = (e) => {
-        e.stopPropagation();
-        const inp = document.createElement('input');
-        inp.value = s.name;
-        chip.textContent = '';
-        chip.appendChild(inp);
-        inp.focus();
-        inp.onblur = () => { s.name = inp.value || s.name; renderScenes(); };
-      };
-      scenesStrip.appendChild(chip);
-    });
-    const addBtn = document.createElement('div');
-    addBtn.id = 'add-scene';
-    addBtn.textContent = '+';
-    addBtn.onclick = () => {
-      scenes.push({name:'Cena ' + (scenes.length+1), overlays:[]});
-      switchScene(scenes.length-1);
-    };
-    scenesStrip.appendChild(addBtn);
+  function showSourcesList(){ srcEmpty.style.display='none'; sourcesList.style.display='block'; }
+  function addSourceRow(name){
+    showSourcesList();
+    const row=document.createElement('div'); row.className='src-item';
+    row.innerHTML='👁 '+name;
+    sourcesList.appendChild(row);
+    row.onclick=()=>{ document.querySelectorAll('.src-item').forEach(r=>r.classList.remove('sel'));
+      row.classList.add('sel'); selLabel.textContent=name; };
   }
 
-  function switchScene(i){
-    saveOverlaysToScene(activeScene);
-    activeScene = i;
-    loadOverlaysFromScene(activeScene);
-    renderScenes();
-  }
-
-  function saveOverlaysToScene(i){
-    const els = stage.querySelectorAll('.overlay-el');
-    scenes[i].overlays = Array.from(els).map(el => ({
-      text: el.textContent,
-      left: el.style.left, top: el.style.top,
-      width: el.style.width, height: el.style.height,
-      fontSize: el.style.fontSize
-    }));
-  }
-
-  function loadOverlaysFromScene(i){
-    stage.querySelectorAll('.overlay-el').forEach(el => el.remove());
-    scenes[i].overlays.forEach(o => createOverlay(o.text, o));
-    selectedEl = (selectedEl && selectedEl.id === 'camBox') ? selectedEl : null;
-  }
-
-  function createOverlay(text, opts){
-    opts = opts || {};
-    const el = document.createElement('div');
-    el.className = 'overlay-el src';
-    el.contentEditable = true;
-    el.textContent = text;
-    el.style.left = opts.left || '15%';
-    el.style.top = opts.top || '10%';
-    el.style.width = opts.width || '35%';
-    el.style.height = opts.height || '8%';
-    el.style.fontSize = opts.fontSize || '20px';
-    const handle = document.createElement('div');
-    handle.className = 'resize-handle';
-    handle.dataset.handle = 'overlay';
-    el.appendChild(handle);
-    stage.appendChild(el);
-    enableDragResize(el);
-    selectEl(el);
-    return el;
-  }
-
-  textToggle.onclick = () => {
-    createOverlay('Texto');
-  };
-
-  delOverlay.onclick = () => {
-    if(selectedEl && selectedEl.classList.contains('overlay-el')){
-      selectedEl.remove();
-      selectedEl = null;
-    }
-  };
-
-  renderScenes();
-
-  // ---------- Câmera ----------
-  async function startCam(){
+  async function addCamSource(){
     try{
-      if(stream){ stream.getTracks().forEach(t=>t.stop()); }
-      stream = await navigator.mediaDevices.getUserMedia({
-        video:{ facingMode: facing }, audio:false
-      });
-      cam.srcObject = stream;
-      camBox.classList.remove('hidden-cam');
-      placeholder.style.display = 'none';
-      camToggle.classList.remove('off');
-    }catch(err){
-      placeholder.innerHTML = '<div style="font-size:30px;">⚠️</div><div>Não foi possível acessar a câmera.<br>Verifique as permissões do navegador.</div>';
-      camToggle.classList.add('off');
-    }
+      stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+      cam.srcObject=stream;
+      preview.classList.add('has-src');
+      addSourceRow('Video Capture Device');
+    }catch(err){ alert('Não foi possível acessar a câmera.'); }
   }
+  function addTextSource(){ addSourceRow('Texto (GDI+)'); }
 
-  function stopCam(){
-    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
-    camBox.classList.add('hidden-cam');
-    placeholder.style.display = 'flex';
-    placeholder.innerHTML = '<div style="font-size:30px;">📡</div><div>Toque em "Câmera" abaixo para iniciar o preview</div>';
-    camToggle.classList.add('off');
-  }
-
-  camToggle.onclick = () => {
-    if(stream){ stopCam(); } else { startCam(); }
-  };
-
-  flipCam.onclick = async () => {
-    facing = facing === 'user' ? 'environment' : 'user';
-    if(stream) await startCam();
-  };
-
-  micToggle.onclick = async () => {
-    if(micStream){
-      micStream.getTracks().forEach(t=>t.stop());
-      micStream = null;
-      micToggle.classList.add('off');
+  // Recording (captures the preview video)
+  btnRec.onclick=async ()=>{
+    if(!recording){
+      if(!stream){ alert('Adicione uma fonte de câmera primeiro (botão + em Sources).'); return; }
+      const canvasStream = cam.captureStream ? cam.captureStream(30) : stream;
+      chunks=[];
+      let mime='video/webm;codecs=vp9'; if(!MediaRecorder.isTypeSupported(mime)) mime='video/webm';
+      mediaRecorder=new MediaRecorder(canvasStream,{mimeType:mime});
+      mediaRecorder.ondataavailable=e=>{ if(e.data.size>0) chunks.push(e.data); };
+      mediaRecorder.onstop=()=>{
+        const blob=new Blob(chunks,{type:'video/webm'});
+        const url=URL.createObjectURL(blob);
+        dl.href=url; dl.download='obs-gravacao-'+Date.now()+'.webm'; dl.click();
+      };
+      mediaRecorder.start();
+      recording=true; secs=0; recTime.textContent='00:00:00'; recInd.classList.add('on');
+      timerI=setInterval(()=>{ secs++; const h=String(Math.floor(secs/3600)).padStart(2,'0');
+        const m=String(Math.floor(secs/60)%60).padStart(2,'0'); const s=String(secs%60).padStart(2,'0');
+        recTime.textContent=h+':'+m+':'+s; },1000);
+      btnRec.textContent='Stop Recording'; btnRec.classList.add('active');
     } else {
-      try{
-        micStream = await navigator.mediaDevices.getUserMedia({audio:true});
-        micToggle.classList.remove('off');
-      }catch(err){
-        alert('Não foi possível acessar o microfone.');
-      }
+      if(mediaRecorder) mediaRecorder.stop();
+      recording=false; clearInterval(timerI); recInd.classList.remove('on');
+      btnRec.textContent='Start Recording'; btnRec.classList.remove('active');
     }
   };
 
-  // ---------- Composição do frame (câmera + overlays na posição/tamanho reais) ----------
-  function drawComposedFrame(ctx, canvas){
-    const sr = stage.getBoundingClientRect();
-    const scaleX = canvas.width / sr.width;
-    const scaleY = canvas.height / sr.height;
-
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0,0,canvas.width,canvas.height);
-
-    if(stream && !camBox.classList.contains('hidden-cam')){
-      const r = camBox.getBoundingClientRect();
-      const x = (r.left - sr.left) * scaleX;
-      const y = (r.top - sr.top) * scaleY;
-      const w = r.width * scaleX;
-      const h = r.height * scaleY;
-      ctx.drawImage(cam, x, y, w, h);
-    }
-
-    stage.querySelectorAll('.overlay-el').forEach(el=>{
-      const r = el.getBoundingClientRect();
-      const x = (r.left - sr.left) * scaleX;
-      const y = (r.top - sr.top) * scaleY;
-      const w = r.width * scaleX;
-      const h = r.height * scaleY;
-      const fs = Math.max(10, h*0.42);
-      ctx.font = '700 ' + fs + 'px sans-serif';
-      ctx.fillStyle = '#fff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(0,0,0,.8)';
-      ctx.shadowBlur = 6;
-      ctx.fillText(el.textContent, x + w/2, y + h/2, w);
-    });
-    ctx.shadowBlur = 0;
-  }
-
-  // ---------- Gravação ----------
-  function updateTimer(){
-    seconds++;
-    const m = String(Math.floor(seconds/60)).padStart(2,'0');
-    const s = String(seconds%60).padStart(2,'0');
-    timerEl.textContent = m+':'+s;
-  }
-
-  async function startRecording(){
-    if(!stream){ await startCam(); if(!stream) return; }
-
-    const sr = stage.getBoundingClientRect();
-    const canvas = document.createElement('canvas');
-    const targetW = 720;
-    canvas.width = targetW;
-    canvas.height = Math.round(targetW * (sr.height / sr.width));
-    const ctx = canvas.getContext('2d');
-
-    let drawing = true;
-    function loop(){
-      if(!drawing) return;
-      drawComposedFrame(ctx, canvas);
-      requestAnimationFrame(loop);
-    }
-    loop();
-
-    const canvasStream = canvas.captureStream(30);
-    let tracks = [...canvasStream.getVideoTracks()];
-    if(micStream) tracks = tracks.concat(micStream.getAudioTracks());
-    const mixed = new MediaStream(tracks);
-
-    chunks = [];
-    let mime = 'video/webm;codecs=vp9,opus';
-    if(!MediaRecorder.isTypeSupported(mime)) mime = 'video/webm';
-    mediaRecorder = new MediaRecorder(mixed, {mimeType: mime});
-    mediaRecorder.ondataavailable = e => { if(e.data.size>0) chunks.push(e.data); };
-    mediaRecorder.onstop = () => {
-      drawing = false;
-      const blob = new Blob(chunks, {type:'video/webm'});
-      const url = URL.createObjectURL(blob);
-      dlLink.href = url;
-      dlLink.download = 'gravacao-obs-mobile-' + Date.now() + '.webm';
-      dlLink.click();
-    };
-    mediaRecorder.start();
-
-    recording = true;
-    seconds = 0;
-    timerEl.textContent = '00:00';
-    timerEl.classList.add('show');
-    timerInterval = setInterval(updateTimer, 1000);
-    recBtn.textContent = '■ Parar Gravação';
-    recBtn.classList.add('recording');
-    recDot.classList.add('live');
-    statusText.textContent = 'gravando';
-  }
-
-  function stopRecording(){
-    if(mediaRecorder && mediaRecorder.state !== 'inactive'){
-      mediaRecorder.stop();
-    }
-    recording = false;
-    clearInterval(timerInterval);
-    timerEl.classList.remove('show');
-    recBtn.textContent = '● Iniciar Gravação';
-    recBtn.classList.remove('recording');
-    recDot.classList.remove('live');
-    statusText.textContent = 'parado';
-  }
-
-  recBtn.onclick = () => {
-    if(recording){ stopRecording(); } else { startRecording(); }
+  btnStream.onclick=()=>{
+    const on=btnStream.classList.toggle('active');
+    btnStream.textContent= on? 'Stop Streaming':'Start Streaming';
   };
-
-  snapBtn.onclick = () => {
-    if(!stream){ alert('Ligue a câmera primeiro.'); return; }
-    const sr = stage.getBoundingClientRect();
-    const canvas = document.createElement('canvas');
-    const targetW = 1080;
-    canvas.width = targetW;
-    canvas.height = Math.round(targetW * (sr.height / sr.width));
-    const ctx = canvas.getContext('2d');
-    drawComposedFrame(ctx, canvas);
-    canvas.toBlob(blob=>{
-      const url = URL.createObjectURL(blob);
-      dlLink.href = url;
-      dlLink.download = 'foto-obs-mobile-' + Date.now() + '.png';
-      dlLink.click();
-    });
+  btnVCam.onclick=()=>{
+    const on=btnVCam.classList.toggle('active');
+    btnVCam.textContent= on? 'Stop Virtual Camera':'Start Virtual Camera';
   };
+  btnStudio.onclick=()=>btnStudio.classList.toggle('active');
 })();
 </script>
 </body>
