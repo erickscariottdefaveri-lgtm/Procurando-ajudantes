@@ -269,7 +269,7 @@ function renderStage(stageEl, scene, interactive){
     el.style.left=s.left; el.style.top=s.top; el.style.width=s.width; el.style.height=s.height;
     if(s.type==='cam'){
       el.classList.add('camwrap');
-      if(interactive){ el.appendChild(cam); } else {
+      if(interactive){ cam.style.display='block'; el.appendChild(cam); } else {
         // program/non-interactive: show a live clone via a second video fed by same stream
         const v=document.createElement('video'); v.autoplay=true; v.muted=true; v.playsInline=true;
         if(camStream) v.srcObject=camStream;
@@ -391,13 +391,30 @@ document.getElementById('rmSrcBtn').onclick=()=>{ if(!selected) return; const l=
 document.getElementById('srcUp').onclick=()=>{ const l=currentSources(); const i=l.findIndex(s=>s.id===selected); if(i>0){ [l[i-1],l[i]]=[l[i],l[i-1]]; refreshAll(); } };
 document.getElementById('srcDown').onclick=()=>{ const l=currentSources(); const i=l.findIndex(s=>s.id===selected); if(i>-1 && i<l.length-1){ [l[i+1],l[i]]=[l[i],l[i+1]]; refreshAll(); } };
 
+let currentCamDeviceId=null;
 async function addCamSource(){
   if(!camStream){
-    try{ camStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false}); cam.srcObject=camStream; }
-    catch(err){ alert('Não foi possível acessar a câmera.'); return; }
+    try{
+      camStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+      cam.srcObject=camStream; cam.style.display='block';
+      currentCamDeviceId=camStream.getVideoTracks()[0]?.getSettings().deviceId||null;
+    }
+    catch(err){ alert('Não foi possível acessar a câmera: '+err.message+'. Verifique se concedeu permissão e se nenhum outro app está usando a câmera.'); return; }
   }
   const s={id:newId(),type:'cam',left:'8%',top:'8%',width:'50%',height:'50%',filter:'none',mirror:false};
   currentSources().push(s); renderSourceList(); refreshAll(); selectSource(s.id);
+}
+async function listCamDevices(){
+  try{ const devs=await navigator.mediaDevices.enumerateDevices(); return devs.filter(d=>d.kind==='videoinput'); }
+  catch(e){ return []; }
+}
+async function switchCamDevice(deviceId){
+  try{
+    const newStream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:deviceId}},audio:false});
+    if(camStream) camStream.getTracks().forEach(t=>t.stop());
+    camStream=newStream; cam.srcObject=camStream; cam.style.display='block';
+    currentCamDeviceId=deviceId;
+  }catch(err){ alert('Não foi possível trocar de câmera: '+err.message); }
 }
 function addTextSource(){
   const s={id:newId(),type:'text',left:'15%',top:'10%',width:'35%',height:'10%',text:'Texto',color:'#ffffff',fontSize:'20px'};
@@ -411,9 +428,16 @@ document.getElementById('propBtn').onclick=(e)=>{
   const s=currentSources().find(x=>x.id===selected);
   if(!s) return;
   if(s.type==='cam'){
-    propPanel.innerHTML='<label><input type="checkbox" id="pMirror"> Espelhar</label>';
+    propPanel.innerHTML='<label><input type="checkbox" id="pMirror"> Espelhar</label><label>Dispositivo<select id="pCamDevice"><option>Carregando...</option></select></label>';
     propPanel.querySelector('#pMirror').checked=s.mirror;
     propPanel.querySelector('#pMirror').onchange=(ev)=>{ s.mirror=ev.target.checked; refreshAll(); };
+    const camSel=propPanel.querySelector('#pCamDevice');
+    listCamDevices().then(devs=>{
+      camSel.innerHTML='';
+      if(devs.length===0){ camSel.innerHTML='<option>Nenhuma câmera encontrada</option>'; return; }
+      devs.forEach((d,i)=>{ const o=document.createElement('option'); o.value=d.deviceId; o.textContent=d.label||('Câmera '+(i+1)); if(d.deviceId===currentCamDeviceId) o.selected=true; camSel.appendChild(o); });
+    });
+    camSel.onchange=()=>switchCamDevice(camSel.value);
   } else {
     propPanel.innerHTML='<label>Texto<input id="pText"></label><label>Cor<input type="color" id="pColor"></label>';
     propPanel.querySelector('#pText').value=s.text;
