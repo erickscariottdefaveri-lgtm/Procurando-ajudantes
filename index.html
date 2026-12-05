@@ -49,7 +49,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
   .prev-outer{padding:4px;min-height:40px;}
   #statusbar{padding:2px 8px;font-size:9px;gap:10px;}
 }
-.stage{position:relative;width:100%;height:100%;background:#000;overflow:hidden;transform-origin:center;}
+.stage{position:relative;width:100%;max-width:100%;max-height:100%;aspect-ratio:16/9;margin:auto;
+  background:#000;overflow:hidden;transform-origin:center;}
 .src{position:absolute;touch-action:none;cursor:grab;}
 .src.selected{box-shadow:0 0 0 1.5px #5b8def inset;}
 .src .rh{position:absolute;width:18px;height:18px;right:-9px;bottom:-9px;background:#5b8def;border-radius:50%;
@@ -494,6 +495,12 @@ document.getElementById('filterChips').addEventListener('click',(e)=>{
   refreshAll();
 });
 
+// ---------- Proporção do preview (segue a resolução base) ----------
+function applyAspect(){
+  const ratio=baseRes[0]+'/'+baseRes[1];
+  stagePreview.style.aspectRatio=ratio; stageProgram.style.aspectRatio=ratio;
+}
+
 // ---------- Zoom ----------
 let zoom=1;
 function applyZoom(){ stagePreview.style.transform='scale('+zoom+')'; stageProgram.style.transform='scale('+zoom+')';
@@ -666,6 +673,7 @@ document.getElementById('setCancel').onclick=()=>settingsModal.classList.remove(
 document.getElementById('setOk').onclick=()=>{
   const [w,h]=document.getElementById('setRes').value.split('x').map(Number);
   baseRes=[w,h]; fps=parseInt(document.getElementById('setFps').value);
+  applyAspect();
   settingsModal.classList.remove('show');
 };
 
@@ -732,7 +740,7 @@ document.getElementById('btnClose').onclick=()=>{ if(confirm('Fechar o OBS?')) l
 })();
 
 // ---------- init ----------
-renderScenes(); renderSourceList(); refreshAll(); applyZoom();
+renderScenes(); renderSourceList(); refreshAll(); applyZoom(); applyAspect();
 window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
 window.addEventListener('resize',()=>{ refreshAll(); });
 })();
