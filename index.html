@@ -442,7 +442,7 @@ body:has(#propPanel.show)::after,body:has(#filterPanel.show)::after{content:"";p
     <label>FPS
       <select id="setFps"><option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select>
     </label>
-    <label>Output Path<input value="Downloads/ (browser default)" disabled></label>
+    <label>Output Path<input value="Downloads/ (browser default)" disabled></label><label>Stream Server (WHIP URL)<input id="setWhip" placeholder="https://… (from Twitch, see Stream tab)" autocomplete="off"></label><label>Stream Key (kept in memory only)<input id="setKey" type="password" autocomplete="off"></label><label>Stream Bitrate<select id="setSBr"><option value="1500">1500 kbps</option><option value="2500">2500 kbps</option><option value="3500" selected>3500 kbps</option><option value="4500">4500 kbps</option><option value="6000">6000 kbps</option></select></label>
     <div class="mbtns"><button id="setCancel">Cancel</button><button id="setOk">OK</button></div>
   </div>
 </div>
@@ -1195,19 +1195,63 @@ document.getElementById('btnVCam').onclick=async ()=>{
   }
 };
 
-// ---------- Streaming (modo apresentação em tela cheia) ----------
-document.getElementById('btnStream').onclick=async ()=>{
-  const btn=document.getElementById('btnStream');
-  if(!streaming){
-    try{ await document.documentElement.requestFullscreen(); }catch(e){}
-    streaming=true; btn.textContent='Stop Streaming'; btn.classList.add('active');
-    document.title='🔴 LIVE - OBS LITE';
-  } else {
-    if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-    streaming=false; btn.textContent='Start Streaming'; btn.classList.remove('active');
-    document.title='OBS LITE';
+// ---------- Streaming: WHIP (WebRTC) ingest, H.264 + Opus ----------
+let whip=null;
+const gid=id=>document.getElementById(id);
+function stopWhip(){
+  if(!whip) return; const w=whip; whip=null; w.drawing=false;
+  try{ w.vtrack.stop(); }catch(e){}
+  try{ w.pc.onconnectionstatechange=null; w.pc.close(); }catch(e){}
+  if(w.loc){ fetch(w.loc,{method:'DELETE',headers:{'Authorization':'Bearer '+w.key}}).catch(()=>{}); }
+}
+async function startWhip(){
+  const base=gid('setWhip').value.trim(), key=gid('setKey').value.trim();
+  if(!/^https:\/\//i.test(base)||!key){
+    gid('settingsModal').classList.add('show'); if(window.__obsSettingsTab) window.__obsSettingsTab(1);
+    throw new Error('Paste the WHIP server URL and your stream key in Settings > Stream first.');
   }
+  if(!window.RTCPeerConnection||!window.RTCRtpSender||!RTCRtpSender.getCapabilities) throw new Error('This browser has no WebRTC sender support. Use Chrome or Edge.');
+  const h264=(RTCRtpSender.getCapabilities('video')||{codecs:[]}).codecs.filter(c=>/video\/h264/i.test(c.mimeType));
+  if(!h264.length) throw new Error('This browser cannot encode H.264, which the ingest requires. Use Chrome or Edge.');
+  const canvas=document.createElement('canvas'); canvas.width=baseRes[0]; canvas.height=baseRes[1];
+  const ctx=canvas.getContext('2d'); const w={drawing:true,pc:null,loc:null,key,vtrack:null};
+  (function loop(){ if(!w.drawing) return; composeCanvas(canvas,ctx); requestAnimationFrame(loop); })();
+  w.vtrack=canvas.captureStream(fps).getVideoTracks()[0];
+  const pc=new RTCPeerConnection({bundlePolicy:'max-bundle'}); w.pc=pc; whip=w;
+  try{
+    const tv=pc.addTransceiver(w.vtrack,{direction:'sendonly'}); tv.setCodecPreferences(h264);
+    const at=window.obsMixTracks?window.obsMixTracks():[];
+    if(at.length) pc.addTransceiver(at[0],{direction:'sendonly'});
+    const p=tv.sender.getParameters(); if(!p.encodings||!p.encodings.length) p.encodings=[{}];
+    p.encodings[0].maxBitrate=(parseInt(gid('setSBr').value)||3500)*1000;
+    await tv.sender.setParameters(p).catch(()=>{});
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(r=>{ if(pc.iceGatheringState==='complete') return r(); const t=setTimeout(r,4000);
+      pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); r(); } }); });
+    const res=await fetch(base,{method:'POST',headers:{'Content-Type':'application/sdp','Authorization':'Bearer '+key},body:pc.localDescription.sdp});
+    if(!res.ok) throw new Error('Ingest server answered HTTP '+res.status+(res.status===401||res.status===403?' (check the stream key)':''));
+    const loc=res.headers.get('Location'); if(loc){ try{ w.loc=new URL(loc,base).href; }catch(e){} }
+    await pc.setRemoteDescription({type:'answer',sdp:await res.text()});
+    await new Promise((ok,bad)=>{ const t=setTimeout(()=>bad(new Error('Timed out waiting for the connection.')),15000);
+      const chk=()=>{ if(pc.connectionState==='connected'){ clearTimeout(t); ok(); } else if(pc.connectionState==='failed'){ clearTimeout(t); bad(new Error('Connection failed.')); } };
+      pc.onconnectionstatechange=chk; chk(); });
+    pc.onconnectionstatechange=()=>{ if(pc.connectionState==='failed'||pc.connectionState==='closed'){ if(whip===w){ stopWhip(); setStreamUi(false); alert('The stream connection was lost.'); } } };
+  }catch(err){ stopWhip(); throw err; }
+}
+function setStreamUi(on){
+  const btn=gid('btnStream'); streaming=on; btn.disabled=false;
+  btn.textContent=on?'Stop Streaming':'Start Streaming'; btn.classList.toggle('active',on);
+  document.title=on?'\u{1F534} LIVE - OBS':'OBS 31.1.2 (64-bit, windows)';
+}
+gid('btnStream').onclick=async ()=>{
+  const btn=gid('btnStream');
+  if(!streaming){
+    btn.disabled=true; btn.textContent='Connecting...';
+    try{ await startWhip(); setStreamUi(true); }
+    catch(err){ setStreamUi(false); alert(err&&err.message?err.message:String(err)); }
+  } else { stopWhip(); setStreamUi(false); }
 };
+window.addEventListener('pagehide',stopWhip);
 
 // ---------- Settings ----------
 const settingsModal=document.getElementById('settingsModal');
@@ -1666,59 +1710,4 @@ window.obsRecOpts=fallback=>({
 });
 const modal=document.querySelector('#settingsModal .modal'), btns=modal.querySelector('.mbtns');
 const addRow=(txt,el)=>{ const l=document.createElement('label'); l.append(txt,el); modal.insertBefore(l,btns); };
-const sel=(opts,val)=>{ const s=document.createElement('select'); opts.forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; s.appendChild(o); }); s.value=String(val); return s; };
-const br=sel([[2500000,'2.5 Mbps'],[5000000,'5 Mbps'],[8000000,'8 Mbps'],[12000000,'12 Mbps'],[20000000,'20 Mbps']],cfg.bitrate);
-const fm=sel([['auto','WebM (VP9)'],['vp8','WebM (VP8)'],['mp4','MP4 (if the browser supports it)']],cfg.format);
-const ft=document.createElement('input'); ft.placeholder='e.g. Arial, Impact (empty = default)'; ft.value=cfg.font;
-addRow('Video Bitrate',br); addRow('Recording Format',fm); addRow('Text Font',ft);
-$('setOk').addEventListener('click',()=>{
-  cfg.bitrate=+br.value; cfg.format=fm.value; cfg.font=ft.value.replace(/[;{}<>]/g,'').trim();
-  try{ localStorage.setItem(KEY,JSON.stringify(cfg)); }catch(e){}
-  applyFont(); refreshAll();
-  if(cfg.format==='mp4'&&!MediaRecorder.isTypeSupported(FORMATS.mp4[0])&&!MediaRecorder.isTypeSupported(FORMATS.mp4[1])) alert('Este navegador não grava MP4. A gravação sairá em WebM.');
-});
-const _cc=composeCanvas;
-composeCanvas=(c,x)=>{ window.obsOutFrames=(window.obsOutFrames|0)+1; _cc(c,x); };
-
-let proj=null;
-const openProj=()=>{
-  if(proj&&!proj.closed){ proj.focus(); return; }
-  proj=window.open('','obsProjector','width=960,height=540');
-  if(!proj){ alert('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
-  proj.document.title='Windowed Projector (Preview)';
-  proj.document.body.style.cssText='margin:0;background:#000;';
-  const v=proj.document.createElement('video'); v.autoplay=true; v.muted=true; v.playsInline=true;
-  v.style.cssText='width:100vw;height:100vh;object-fit:contain;display:block;';
-  proj.document.body.appendChild(v);
-  const c=document.createElement('canvas'); c.width=baseRes[0]; c.height=baseRes[1]; const x=c.getContext('2d');
-  let run=true;
-  const loop=()=>{ if(!run||proj.closed){ run=false; return; } composeCanvas(c,x); requestAnimationFrame(loop); };
-  loop(); v.srcObject=c.captureStream(fps);
-  proj.addEventListener('pagehide',()=>{ run=false; });
-};
-const pb=document.createElement('div'); pb.className='menu-btn'; pb.textContent='🖥 Projetor'; pb.title='Abrir projetor (janela com a saída)'; pb.onclick=openProj;
-$('menubar').appendChild(pb);
-}
-
-loadState();
-renderScenes(); renderSourceList(); refreshAll(); applyZoom(); applyAspect();
-if(scenes.some(sc=>sc.sources.some(s=>s.type==='cam'))) restoreCam();
-window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
-window.addEventListener('resize',()=>{ refreshAll(); fitStages(); });
-if(window.ResizeObserver){ const ro=new ResizeObserver(()=>fitStages()); ro.observe(document.getElementById('pbPreview').querySelector('.prev-outer')); ro.observe(document.getElementById('pbProgram').querySelector('.prev-outer')); }
-})();
-</script>
-<script>
-(function(){
-const $=id=>document.getElementById(id), bar=$('menubar'), tt=$('titleText');
-/* --- hide addon buttons that OBS does not have in the menubar; keep them callable from menus --- */
-const extra=[...bar.querySelectorAll('.menu-btn:not([data-m])')]; extra.forEach(b=>b.style.display='none');
-const ex=t=>extra.find(b=>(b.title||'').startsWith(t));
-const key=(k,o)=>document.dispatchEvent(new KeyboardEvent('keydown',Object.assign({key:k,bubbles:true},o)));
-const settings=()=>$('settingsModal').classList.add('show');
-const part=(name,label)=>{ const re=new RegExp(name+': .*?( - Scenes:|$)'); const cur=(tt.textContent.match(new RegExp(name+': (.*?)( - Scenes:|$)'))||[])[1]||'Untitled';
-  const n=prompt(label,cur); if(!n) return; tt.textContent=tt.textContent.replace(re,(m,e)=>name+': '+n+e); window.dispatchEvent(new Event('pagehide')); };
-const panels=()=>[...document.querySelectorAll('#panels>.panel')];
-const dock=(i,name)=>({t:name,ck:()=>panels()[i].style.display!=='none',f:()=>{ const p=panels()[i]; p.style.display=p.style.display==='none'?'':'none'; }});
-const MENUS={
- file:[{t:'Se
+const sel=(opts,val)=>{ const s=document.createElement('select'); opts.for
