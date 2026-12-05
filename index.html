@@ -38,6 +38,9 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 #studioMode .prevlabel{display:block;}
 .prev-outer{flex:1;display:flex;overflow:auto;padding:10px;min-height:60px;position:relative;}
 .resbadge{position:absolute;top:4px;right:6px;background:rgba(0,0,0,.65);color:#cfd0ff;border:1px solid #3d3d42;border-radius:3px;font-size:10px;padding:1px 6px;z-index:5;pointer-events:none;}
+@keyframes resflash{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0}}
+.resflash{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(46,95,158,.92);color:#fff;border:1px solid #5b8def;border-radius:6px;padding:8px 16px;font-size:20px;font-weight:700;z-index:20;pointer-events:none;text-align:center;animation:resflash 1.6s ease forwards;}
+.resflash small{display:block;font-size:11px;font-weight:400;opacity:.85;}
 #presetbar{display:flex;gap:5px;padding:4px 10px;background:#161618;border-top:1px solid #000;flex-shrink:0;overflow-x:auto;white-space:nowrap;}
 #presetbar .chip{flex:0 0 auto;font-size:11px;padding:3px 10px;}
 @media (max-height:560px){
@@ -314,7 +317,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 
 <div id="statusbar">
   <span class="rec-ind" id="recInd">● REC <span id="recTime">00:00:00</span></span>
-  <span>CPU ~0.3%</span><span id="fpsLabel">0.00 / 30.00 FPS</span>
+  <span id="resStatus">1280x720</span><span>CPU ~0.3%</span><span id="fpsLabel">0.00 / 30.00 FPS</span>
 </div>
 <a id="dl" style="display:none;"></a>
 <video id="cam" autoplay playsinline muted style="display:none;"></video>
@@ -597,6 +600,7 @@ const PRESETS=[
 ];
 function gcd(a,b){ return b?gcd(b,a%b):a; }
 function ratioText(w,h){ const g=gcd(w,h); return (w/g)+':'+(h/g); }
+let lastK=1;
 function fitStages(){
   const mode=document.getElementById('scaleMode').value;
   [stagePreview,stageProgram].forEach(st=>{
@@ -606,27 +610,41 @@ function fitStages(){
     const ah=Math.max(20,out.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom));
     const W=baseRes[0], H=baseRes[1];
     let w,h;
+    let k=1;
     if(mode==='1'){ w=W; h=H; }
-    else { const k=Math.min(aw/W, ah/H); w=W*k; h=H*k; }
+    else { k=Math.min(aw/W, ah/H); w=W*k; h=H*k; }
+    lastK=k;
     st.style.width=w+'px'; st.style.height=h+'px';
     let b=out.querySelector('.resbadge');
     if(!b){ b=document.createElement('div'); b.className='resbadge'; out.appendChild(b); }
     b.textContent=W+'x'+H+' · '+ratioText(W,H)+(mode==='1'?' · 100%':'');
   });
+  document.getElementById('zLabel').textContent=Math.round(lastK*zoom*100)+'%';
+  const rs=document.getElementById('resStatus'); if(rs) rs.textContent=baseRes[0]+'x'+baseRes[1];
 }
 function renderPresets(){
   const bar=document.getElementById('presetbar'); bar.innerHTML='';
   PRESETS.forEach(([n,w,h])=>{
     const c=document.createElement('div'); c.className='chip'+(baseRes[0]===w&&baseRes[1]===h?' on':'');
     c.textContent=n; c.title=w+'x'+h;
-    c.onclick=()=>{ baseRes=[w,h]; applyAspect(); };
+    c.onclick=()=>{ baseRes=[w,h]; applyAspect(true); };
     bar.appendChild(c);
   });
 }
-function applyAspect(){
+function flashRes(){
+  document.querySelectorAll('.prev-outer').forEach(o=>{
+    if(o.clientWidth===0) return;
+    o.querySelectorAll('.resflash').forEach(f=>f.remove());
+    const f=document.createElement('div'); f.className='resflash';
+    f.innerHTML=baseRes[0]+'x'+baseRes[1]+'<small>'+ratioText(baseRes[0],baseRes[1])+'</small>';
+    o.appendChild(f); setTimeout(()=>f.remove(),1700);
+  });
+}
+function applyAspect(flash){
   syncResSelect();
   document.getElementById('setRes').value=baseRes[0]+'x'+baseRes[1];
   renderPresets(); fitStages();
+  if(flash===true) flashRes();
 }
 resSelect.onchange=()=>{
   if(resSelect.value==='custom'){
@@ -635,13 +653,13 @@ resSelect.onchange=()=>{
     return;
   }
   const m=resSelect.value.match(/^(\d+)x(\d+)$/);
-  if(m){ baseRes=[parseInt(m[1]),parseInt(m[2])]; applyAspect(); }
+  if(m){ baseRes=[parseInt(m[1]),parseInt(m[2])]; applyAspect(true); }
 };
 
 // ---------- Zoom ----------
 let zoom=1;
 function applyZoom(){ stagePreview.style.transform='scale('+zoom+')'; stageProgram.style.transform='scale('+zoom+')';
-  document.getElementById('zLabel').textContent=Math.round(zoom*100)+'%'; }
+  fitStages(); }
 document.getElementById('zIn').onclick=()=>{ zoom=Math.min(2,zoom+0.1); applyZoom(); };
 document.getElementById('zOut').onclick=()=>{ zoom=Math.max(0.2,zoom-0.1); applyZoom(); };
 document.getElementById('scaleMode').onchange=()=>{ zoom=1; applyZoom(); fitStages(); };
@@ -816,7 +834,7 @@ document.getElementById('setOk').onclick=()=>{
   const w=parseInt(m[1]), h=parseInt(m[2]);
   if(w<160||h<90||w>7680||h>7680){ alert('Use valores entre 160x90 e 7680x7680.'); return; }
   baseRes=[w,h]; fps=parseInt(document.getElementById('setFps').value);
-  applyAspect();
+  applyAspect(true);
   settingsModal.classList.remove('show');
 };
 
