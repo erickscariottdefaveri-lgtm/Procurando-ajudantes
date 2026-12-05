@@ -36,7 +36,10 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 .prevbox:last-child{border-right:none;}
 .prevlabel{font-size:10px;color:#8a8a8e;text-align:center;padding:2px;background:#161618;display:none;}
 #studioMode .prevlabel{display:block;}
-.prev-outer{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:10px;min-height:60px;}
+.prev-outer{flex:1;display:flex;overflow:auto;padding:10px;min-height:60px;position:relative;}
+.resbadge{position:absolute;top:4px;right:6px;background:rgba(0,0,0,.65);color:#cfd0ff;border:1px solid #3d3d42;border-radius:3px;font-size:10px;padding:1px 6px;z-index:5;pointer-events:none;}
+#presetbar{display:flex;gap:5px;padding:4px 10px;background:#161618;border-top:1px solid #000;flex-shrink:0;overflow-x:auto;white-space:nowrap;}
+#presetbar .chip{flex:0 0 auto;font-size:11px;padding:3px 10px;}
 @media (max-height:560px){
   #titlebar{padding:1px 6px;font-size:10px;}
   #menubar{padding:1px 4px;overflow-x:auto;}
@@ -57,7 +60,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
   .prev-outer{padding:4px;min-height:40px;}
   #statusbar{padding:2px 8px;font-size:9px;gap:10px;}
 }
-.stage{position:relative;width:100%;max-width:100%;max-height:100%;aspect-ratio:16/9;margin:auto;
+.stage{position:relative;flex:none;width:320px;height:180px;margin:auto;
   background:#000;overflow:hidden;transform-origin:center;}
 .src{position:absolute;touch-action:none;cursor:grab;}
 .src.selected{box-shadow:0 0 0 1.5px #5b8def inset;}
@@ -227,6 +230,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
     </select>
     <button id="transBtn" style="display:none;margin-left:auto;width:auto;padding:0 8px;">⇄ Transition</button>
   </div>
+
+  <div id="presetbar"></div>
 
   <div id="srcbar">
     <span id="selLabel">No source selected</span>
@@ -586,11 +591,42 @@ function syncResSelect(){
   }
   resSelect.value=val;
 }
+const PRESETS=[
+  ['360p',640,360],['480p',854,480],['720p',1280,720],['1080p',1920,1080],['1440p',2560,1440],['4K',3840,2160],
+  ['9:16',1080,1920],['4:5',1080,1350],['1:1',1080,1080],['4:3',1440,1080],['21:9',2560,1080]
+];
+function gcd(a,b){ return b?gcd(b,a%b):a; }
+function ratioText(w,h){ const g=gcd(w,h); return (w/g)+':'+(h/g); }
+function fitStages(){
+  const mode=document.getElementById('scaleMode').value;
+  [stagePreview,stageProgram].forEach(st=>{
+    const out=st.parentElement; if(!out || out.clientWidth===0) return;
+    const cs=getComputedStyle(out);
+    const aw=Math.max(20,out.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight));
+    const ah=Math.max(20,out.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom));
+    const W=baseRes[0], H=baseRes[1];
+    let w,h;
+    if(mode==='1'){ w=W; h=H; }
+    else { const k=Math.min(aw/W, ah/H); w=W*k; h=H*k; }
+    st.style.width=w+'px'; st.style.height=h+'px';
+    let b=out.querySelector('.resbadge');
+    if(!b){ b=document.createElement('div'); b.className='resbadge'; out.appendChild(b); }
+    b.textContent=W+'x'+H+' · '+ratioText(W,H)+(mode==='1'?' · 100%':'');
+  });
+}
+function renderPresets(){
+  const bar=document.getElementById('presetbar'); bar.innerHTML='';
+  PRESETS.forEach(([n,w,h])=>{
+    const c=document.createElement('div'); c.className='chip'+(baseRes[0]===w&&baseRes[1]===h?' on':'');
+    c.textContent=n; c.title=w+'x'+h;
+    c.onclick=()=>{ baseRes=[w,h]; applyAspect(); };
+    bar.appendChild(c);
+  });
+}
 function applyAspect(){
-  const ratio=baseRes[0]+'/'+baseRes[1];
-  stagePreview.style.aspectRatio=ratio; stageProgram.style.aspectRatio=ratio;
   syncResSelect();
   document.getElementById('setRes').value=baseRes[0]+'x'+baseRes[1];
+  renderPresets(); fitStages();
 }
 resSelect.onchange=()=>{
   if(resSelect.value==='custom'){
@@ -608,7 +644,7 @@ function applyZoom(){ stagePreview.style.transform='scale('+zoom+')'; stageProgr
   document.getElementById('zLabel').textContent=Math.round(zoom*100)+'%'; }
 document.getElementById('zIn').onclick=()=>{ zoom=Math.min(2,zoom+0.1); applyZoom(); };
 document.getElementById('zOut').onclick=()=>{ zoom=Math.max(0.2,zoom-0.1); applyZoom(); };
-document.getElementById('scaleMode').onchange=(e)=>{ zoom = e.target.value==='1' ? 1 : 1; applyZoom(); };
+document.getElementById('scaleMode').onchange=()=>{ zoom=1; applyZoom(); fitStages(); };
 
 // ---------- Audio ----------
 async function ensureAudioCtx(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }
@@ -972,7 +1008,8 @@ document.querySelectorAll('#panels > .panel').forEach(p=>{
 
 renderScenes(); renderSourceList(); refreshAll(); applyZoom(); applyAspect();
 window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
-window.addEventListener('resize',()=>{ refreshAll(); });
+window.addEventListener('resize',()=>{ refreshAll(); fitStages(); });
+if(window.ResizeObserver){ const ro=new ResizeObserver(()=>fitStages()); ro.observe(document.getElementById('pbPreview').querySelector('.prev-outer')); ro.observe(document.getElementById('pbProgram').querySelector('.prev-outer')); }
 })();
 </script>
 </body>
