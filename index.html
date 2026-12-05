@@ -24,6 +24,14 @@ body{background:#1b1b1e;color:#d6d6d9;font-family:"Segoe UI",Arial,sans-serif;fo
 .dropdown div:hover{background:#3a3a40;}
 main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 #preview-row{flex:1;display:flex;min-height:0;background:#101012;}
+#hSplit{width:6px;background:#000;cursor:col-resize;flex-shrink:0;position:relative;display:none;}
+#hSplit::after{content:"";position:absolute;left:2px;top:50%;width:2px;height:28px;background:#4a4a52;border-radius:2px;transform:translateY(-50%);}
+#vResizer{height:7px;background:#000;cursor:row-resize;flex-shrink:0;position:relative;touch-action:none;}
+#vResizer::after{content:"";position:absolute;top:2px;left:50%;height:2px;width:34px;background:#4a4a52;border-radius:2px;transform:translateX(-50%);}
+.panel-head{cursor:grab;touch-action:none;user-select:none;}
+.panel-head:active{cursor:grabbing;}
+.panel.dragging{opacity:.4;}
+.wresize{position:absolute;top:0;right:-3px;bottom:0;width:6px;cursor:col-resize;z-index:5;touch-action:none;}
 .prevbox{flex:1;display:flex;flex-direction:column;min-width:0;border-right:1px solid #000;}
 .prevbox:last-child{border-right:none;}
 .prevlabel{font-size:10px;color:#8a8a8e;text-align:center;padding:2px;background:#161618;display:none;}
@@ -152,6 +160,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
   <div id="preview-row">
     <div class="prevbox" id="pbPreview"><div class="prevlabel">PREVIEW</div>
       <div class="prev-outer"><div class="stage" id="stagePreview"></div></div></div>
+    <div id="hSplit"></div>
     <div class="prevbox" id="pbProgram" style="display:none;"><div class="prevlabel">PROGRAM</div>
       <div class="prev-outer"><div class="stage" id="stageProgram"></div></div></div>
   </div>
@@ -177,9 +186,10 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
     </div>
   </div>
 
+  <div id="vResizer" title="Arraste para redimensionar"></div>
   <div id="panels">
-    <div class="panel" style="width:150px;">
-      <div class="panel-head">Scenes</div>
+    <div class="panel" style="width:150px;position:relative;">
+      <div class="panel-head">⠿ Scenes</div><div class="wresize"></div>
       <div class="panel-body" id="sceneList"></div>
       <div class="panel-foot">
         <button id="addScene" title="Adicionar cena">＋</button>
@@ -191,7 +201,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
     </div>
 
     <div class="panel grow" id="sourcesPanel" style="position:relative;">
-      <div class="panel-head">Sources</div>
+      <div class="panel-head">⠿ Sources</div><div class="wresize"></div>
       <div class="panel-body" id="sourcesBody">
         <div class="empty-state" id="srcEmpty"><div class="q">?</div>
           <div>Você não tem fontes.<br>Clique no + abaixo,<br>ou clique com o botão direito aqui.</div></div>
@@ -203,8 +213,8 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
       </div>
     </div>
 
-    <div class="panel" style="width:210px;">
-      <div class="panel-head">Audio Mixer</div>
+    <div class="panel" style="width:210px;position:relative;">
+      <div class="panel-head">⠿ Audio Mixer</div><div class="wresize"></div>
       <div class="panel-body" style="padding:0;">
         <div class="track">
           <div class="track-top"><span>Desktop Audio</span><span id="daDb">-∞ dB</span></div>
@@ -219,16 +229,16 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
       </div>
     </div>
 
-    <div class="panel" style="width:170px;">
-      <div class="panel-head">Scene Transitions</div>
+    <div class="panel" style="width:170px;position:relative;">
+      <div class="panel-head">⠿ Scene Transitions</div><div class="wresize"></div>
       <div class="st-body">
         <div class="st-row"><select id="transType"><option value="fade">Fade</option><option value="cut">Cut</option><option value="swipe">Swipe</option></select></div>
         <div class="st-row"><span>Duration</span><input id="transDur" value="300"><span>ms</span></div>
       </div>
     </div>
 
-    <div class="panel" style="width:170px;">
-      <div class="panel-head">Controls</div>
+    <div class="panel" style="width:170px;position:relative;">
+      <div class="panel-head">⠿ Controls</div>
       <div class="ctrl-body">
         <button id="btnStream">Start Streaming</button>
         <button id="btnRec">Start Recording</button>
@@ -555,6 +565,7 @@ document.getElementById('btnStudio').onclick=(e)=>{
   studioMode=!studioMode;
   e.target.classList.toggle('active',studioMode);
   document.getElementById('pbProgram').style.display=studioMode?'flex':'none';
+  document.getElementById('hSplit').style.display=studioMode?'block':'none';
   document.getElementById('transBtn').style.display=studioMode?'inline-block':'none';
   if(studioMode){ previewScene=activeScene; programScene=activeScene; }
   refreshAll();
@@ -740,6 +751,109 @@ document.getElementById('btnClose').onclick=()=>{ if(confirm('Fechar o OBS?')) l
 })();
 
 // ---------- init ----------
+// ---------- Layout: mover (reordenar) e redimensionar painéis e preview ----------
+function enablePanelReorder(headEl, panelEl){
+  headEl.addEventListener('pointerdown',(e)=>{
+    if(e.target.classList.contains('wresize')) return;
+    e.preventDefault();
+    panelEl.classList.add('dragging');
+    headEl.setPointerCapture(e.pointerId);
+    function move(ev){
+      const x=ev.clientX;
+      document.querySelectorAll('#panels > .panel').forEach(p=>{
+        if(p===panelEl) return;
+        const r=p.getBoundingClientRect();
+        if(x>r.left && x<r.right){
+          if(x < r.left+r.width/2) p.parentNode.insertBefore(panelEl,p);
+          else p.parentNode.insertBefore(panelEl,p.nextSibling);
+        }
+      });
+    }
+    function up(){
+      panelEl.classList.remove('dragging');
+      headEl.removeEventListener('pointermove',move);
+      headEl.removeEventListener('pointerup',up);
+      headEl.removeEventListener('pointercancel',up);
+    }
+    headEl.addEventListener('pointermove',move);
+    headEl.addEventListener('pointerup',up);
+    headEl.addEventListener('pointercancel',up);
+  });
+}
+function enableWidthResize(handle, panelEl){
+  let startX=0,startW=0;
+  handle.addEventListener('pointerdown',(e)=>{
+    e.stopPropagation(); e.preventDefault();
+    startX=e.clientX; startW=panelEl.getBoundingClientRect().width;
+    panelEl.classList.remove('grow'); panelEl.style.flex='0 0 auto';
+    handle.setPointerCapture(e.pointerId);
+    function move(ev){
+      const w=Math.max(90, startW + (ev.clientX-startX));
+      panelEl.style.width=w+'px';
+    }
+    function up(){
+      handle.removeEventListener('pointermove',move);
+      handle.removeEventListener('pointerup',up);
+      handle.removeEventListener('pointercancel',up);
+    }
+    handle.addEventListener('pointermove',move);
+    handle.addEventListener('pointerup',up);
+    handle.addEventListener('pointercancel',up);
+  });
+}
+document.querySelectorAll('#panels > .panel').forEach(p=>{
+  const head=p.querySelector('.panel-head'); if(head) enablePanelReorder(head,p);
+  const wr=p.querySelector('.wresize'); if(wr) enableWidthResize(wr,p);
+});
+
+// Divisor vertical: redimensiona a altura do preview vs. dos painéis de baixo
+(function(){
+  const vr=document.getElementById('vResizer'), panelsEl=document.getElementById('panels');
+  vr.addEventListener('pointerdown',(e)=>{
+    e.preventDefault();
+    const startY=e.clientY, startH=panelsEl.getBoundingClientRect().height;
+    const mainH=document.querySelector('main').getBoundingClientRect().height;
+    vr.setPointerCapture(e.pointerId);
+    function move(ev){
+      let h=startH-(ev.clientY-startY);
+      h=Math.max(70, Math.min(h, mainH-80));
+      panelsEl.style.height=h+'px';
+    }
+    function up(){
+      vr.removeEventListener('pointermove',move);
+      vr.removeEventListener('pointerup',up);
+      vr.removeEventListener('pointercancel',up);
+    }
+    vr.addEventListener('pointermove',move);
+    vr.addEventListener('pointerup',up);
+    vr.addEventListener('pointercancel',up);
+  });
+})();
+
+// Divisor horizontal entre Preview e Program (Studio Mode)
+(function(){
+  const hs=document.getElementById('hSplit'), pbP=document.getElementById('pbPreview'), pbG=document.getElementById('pbProgram');
+  hs.addEventListener('pointerdown',(e)=>{
+    e.preventDefault();
+    const startX=e.clientX, startW=pbP.getBoundingClientRect().width;
+    const rowW=document.getElementById('preview-row').getBoundingClientRect().width;
+    hs.setPointerCapture(e.pointerId);
+    function move(ev){
+      let w=startW+(ev.clientX-startX);
+      w=Math.max(60, Math.min(w, rowW-66));
+      pbP.style.flex='0 0 '+w+'px';
+    }
+    function up(){
+      hs.removeEventListener('pointermove',move);
+      hs.removeEventListener('pointerup',up);
+      hs.removeEventListener('pointercancel',up);
+    }
+    hs.addEventListener('pointermove',move);
+    hs.addEventListener('pointerup',up);
+    hs.addEventListener('pointercancel',up);
+  });
+})();
+
 renderScenes(); renderSourceList(); refreshAll(); applyZoom(); applyAspect();
 window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
 window.addEventListener('resize',()=>{ refreshAll(); });
