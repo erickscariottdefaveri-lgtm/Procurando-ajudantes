@@ -1637,7 +1637,80 @@ if(scenes.some(sc=>sc.sources.some(s=>s.type==='cam'))) restoreCam();
 window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
 window.addEventListener('resize',()=>{ refreshAll(); fitStages(); });
 if(window.ResizeObserver){ const ro=new ResizeObserver(()=>fitStages()); ro.observe(document.getElementById('pbPreview').querySelector('.prev-outer')); ro.observe(document.getElementById('pbProgram').querySelector('.prev-outer')); }
-})();
-</script>
-</body>
-</html>
+
+/* ===== OBS LITE – Addon: efeitos, áudio, replay, pausa, stats, atalhos, mídia, transições ===== */
+{
+const Q=id=>document.getElementById(id), cs=()=>currentSources();
+const LS=(k,d)=>{try{return Object.assign(d,JSON.parse(localStorage.getItem(k)||'{}'));}catch(e){return d;}};
+const A=LS('obsA',{gain:0,gate:false,thr:-45,comp:false,ns:false,rbSec:30});
+const sv=()=>{try{localStorage.setItem('obsA',JSON.stringify(A));}catch(e){}};
+const dlFile=async(blob,name)=>{try{const d=(window.claude&&window.claude.use)?await window.claude.use('downloads'):null;
+  if(d){await d.save({filename:name,data:blob});}else{const u=URL.createObjectURL(blob);dl.href=u;dl.download=name;dl.click();}}
+  catch(e){alert('Não foi possível salvar: '+(e&&e.message||e));}};
+if(typeof LABELS==='object') LABELS.media='Mídia / Slideshow';
+
+/* ---------- chroma key (filtro SVG) + filtro combinado ---------- */
+const NS='http://www.w3.org/2000/svg', hold=document.createElementNS(NS,'svg');
+hold.setAttribute('width','0');hold.setAttribute('height','0');hold.style.position='absolute';document.body.appendChild(hold);
+const KEYS={green:[-1,2,-1],blue:[-1,-1,2],red:[2,-1,-1],magenta:[1,-2,1]};
+const ensureCK=s=>{const f=s.fx,id='ck-'+s.id;let n=hold.querySelector('#'+CSS.escape(id));
+  if(!n){n=document.createElementNS(NS,'filter');n.id=id;n.setAttribute('color-interpolation-filters','sRGB');
+    n.innerHTML='<feColorMatrix type="matrix" values=""/>';hold.appendChild(n);}
+  const k=.5+(f.cks??50)*.04,v=KEYS[f.ck]||KEYS.green;
+  n.firstChild.setAttribute('values','1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 '+(-k*v[0])+' '+(-k*v[1])+' '+(-k*v[2])+' 0 1');};
+const fxF=s=>{const f=s.fx;if(!f)return '';const a=[];
+  if(f.bri!=null&&f.bri!==100)a.push('brightness('+f.bri+'%)');
+  if(f.con!=null&&f.con!==100)a.push('contrast('+f.con+'%)');
+  if(f.sat!=null&&f.sat!==100)a.push('saturate('+f.sat+'%)');
+  if(f.hue)a.push('hue-rotate('+f.hue+'deg)');
+  if(f.ck){ensureCK(s);a.push('url(#ck-'+s.id+')');}
+  return a.join(' ');};
+
+/* ---------- mídia local / slideshow ---------- */
+const M=new Map();
+const nodeCss=n=>{n.style.cssText='width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;';};
+const mkMedia=(node,name)=>{const id=newId();M.set(id,{node});
+  pushSource({id,type:'media',left:'10%',top:'10%',width:'50%',height:'50%',label:name,opacity:1});};
+const pick=(acc,multi,cb)=>{const i=document.createElement('input');i.type='file';i.accept=acc;i.multiple=multi;
+  i.onchange=()=>{if(i.files.length)cb([...i.files]);};i.click();};
+const addVideo=()=>pick('video/*',false,fs=>{const v=document.createElement('video');v.src=URL.createObjectURL(fs[0]);
+  v.loop=true;v.muted=true;v.autoplay=true;v.playsInline=true;nodeCss(v);mkMedia(v,fs[0].name);});
+const addSlides=()=>pick('image/*',true,fs=>{const sec=+prompt('Segundos por imagem:','5')||5,us=fs.map(f=>URL.createObjectURL(f));
+  const im=new Image();let i=0;im.src=us[0];nodeCss(im);setInterval(()=>{i=(i+1)%us.length;im.src=us[i];},sec*1000);
+  mkMedia(im,'Slideshow ('+us.length+')');});
+const mediaFill=(el,s)=>{if(s.type!=='media')return;const m=M.get(s.id);
+  if(!m){el.textContent='🎞 Reabra o arquivo desta fonte';el.style.cssText+=';color:#aaa;display:flex;align-items:center;justify-content:center;text-align:center;';return;}
+  if(el.parentNode&&el.parentNode.id==='stageProgram')return;
+  if(m.node.parentNode!==el){el.appendChild(m.node);if(m.node.play)m.node.play().catch(()=>{});}};
+
+/* ---------- aplica efeitos no DOM ---------- */
+const applyFx=()=>{[Q('stagePreview'),Q('stageProgram')].forEach(st=>{[...st.querySelectorAll('.src')].forEach(el=>{
+  const s=el._src||cs().find(x=>x.id===el.dataset.id);if(!s)return;const f=s.fx||{};
+  el.style.filter=fxF(s);el.style.mixBlendMode=f.blend||'';
+  el.style.transform=(f.rot||f.fh||f.fv)?'rotate('+(f.rot||0)+'deg) scale('+(f.fh?-1:1)+','+(f.fv?-1:1)+')':'';
+  const cp=(f.cl||f.ct||f.cr||f.cb)?'inset('+(f.ct||0)+'% '+(f.cr||0)+'% '+(f.cb||0)+'% '+(f.cl||0)+'%)':'';
+  const kids=[...el.children].filter(c=>!c.classList.contains('rh')&&!c.classList.contains('h8'));el.style.clipPath=kids.length?'':cp;kids.forEach(c=>c.style.clipPath=cp);
+  mediaFill(el,s);});});};
+const _ra=refreshAll;refreshAll=function(){const r=_ra.apply(this,arguments);applyFx();return r;};
+
+/* ---------- gravação/projetor: filtros + mídia no canvas ---------- */
+const drawMedia=(c,x)=>{const st=liveStageEl(),sr=st.getBoundingClientRect(),sx=c.width/sr.width,sy=c.height/sr.height;
+  liveScene().sources.forEach(s=>{if(s.type!=='media'||s.hidden)return;const m=M.get(s.id);if(!m)return;
+    const el=[...st.querySelectorAll('.src')].find(n=>n.dataset.id===s.id);if(!el)return;
+    const r=el.getBoundingClientRect(),n=m.node,nw=n.videoWidth||n.naturalWidth,nh=n.videoHeight||n.naturalHeight;if(!nw)return;
+    const w=r.width*sx,h=r.height*sy,X=(r.left-sr.left)*sx,Y=(r.top-sr.top)*sy,ar=nw/nh;let dw=w,dh=w/ar;if(dh>h){dh=h;dw=h*ar;}
+    x.save();x.globalAlpha=s.opacity??1;const f=fxF(s);if(f)x.filter=f;x.drawImage(n,X+(w-dw)/2,Y+(h-dh)/2,dw,dh);x.restore();});};
+const _c2=composeCanvas;
+composeCanvas=(c,x)=>{const L=liveScene().sources,old=L.map(s=>s.filter);
+  L.forEach(s=>{if(s.fx){const f=fxF(s);if(f)s.filter=((s.filter&&s.filter!=='none'?s.filter:'')+' '+f).trim();}});
+  try{_c2(c,x);}finally{L.forEach((s,i)=>s.filter=old[i]);}
+  drawMedia(c,x);};
+
+/* ---------- painel flutuante genérico ---------- */
+const box=document.createElement('div');
+box.style.cssText='position:fixed;right:10px;bottom:60px;width:260px;max-height:70vh;overflow:auto;background:#2b2b30;border:1px solid #3d3d42;border-radius:4px;padding:10px;z-index:500;display:none;font-size:11px;color:#d6d6d9';
+document.body.appendChild(box);let tick=null;
+const show=(title,build)=>{clearInterval(tick);box.innerHTML='<b>'+title+'</b><span style="float:right;cursor:pointer">✕</span>';
+  box.lastChild.onclick=()=>{box.style.display='none';clearInterval(tick);};build();box.style.display='block';};
+const lab=(t,el)=>{const l=document.createElement('label');l.style.cssText='display:block;margin:6px 0';l.append(t);l.appendChild(el);box.appendChild(l);return el;};
+const sl=(t,min,max,v,fn)=>{const i=docum
