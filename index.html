@@ -1397,6 +1397,7 @@ stagePreview.addEventListener('contextmenu',e=>{
   const el=e.target.closest('.src'); if(!el) return; const s=cur(el.dataset.id); if(!s) return;
   e.preventDefault(); selectSource(s.id); menuFor(s,e.clientX,e.clientY);
 });
+document.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ---------- mixer de áudio real ---------- */
 let dest=null, micSrc=null, micAn=null, deskStream=null, deskSrc=null, deskGain=null, deskAn=null;
