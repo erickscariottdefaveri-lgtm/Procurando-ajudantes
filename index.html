@@ -4,6 +4,30 @@
 <meta charset="UTF-8">
 <title>OBS LITE</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* Diagnóstico sem DevTools: mostra erros na tela; abra  ?reset=1  para limpar service worker e cache */
+(function(){
+  try{
+    if(/[?&]reset=1/.test(location.search)){
+      Promise.all([
+        navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(r=>Promise.all(r.map(x=>x.unregister()))):0,
+        window.caches?caches.keys().then(k=>Promise.all(k.map(n=>caches.delete(n)))):0
+      ]).catch(()=>{}).then(()=>location.replace(location.pathname));
+    }
+  }catch(e){}
+  const show=msg=>{
+    try{
+      let b=document.getElementById('errBanner');
+      if(!b){ b=document.createElement('div'); b.id='errBanner';
+        b.style.cssText='position:fixed;left:6px;right:6px;bottom:6px;z-index:2147483647;background:#7a1f1f;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:6px;max-height:40vh;overflow:auto;white-space:pre-wrap;word-break:break-word;';
+        b.onclick=()=>b.remove(); (document.body||document.documentElement).appendChild(b); }
+      b.textContent=(b.textContent?b.textContent+'\n\n':'ERRO (toque para fechar):\n')+msg;
+    }catch(e){}
+  };
+  window.addEventListener('error',e=>show((e.message||'erro')+(e.lineno?'  @ linha '+e.lineno+':'+e.colno:'')));
+  window.addEventListener('unhandledrejection',e=>show('Promise: '+((e.reason&&e.reason.message)||e.reason)));
+})();
+</script>
 <style>
 :root{color-scheme:dark;}
 *{box-sizing:border-box;}
@@ -710,6 +734,7 @@ function askPerm(kind){
     document.body.appendChild(ov); ov.querySelector('.ok').focus();
   });
 }
+window.__perm={permState,PERM_INFO,askPerm,deniedSrc};
 
 let currentCamDeviceId=null;
 async function openCam(){
@@ -854,8 +879,8 @@ document.getElementById('propBtn').onclick=(e)=>{
     const k=n.dataset.perm; let ok=false;
     if(k==='cam'){ ok=await openCam(); if(ok) deniedSrc.delete(s.id); }
     else if(k==='screen'){ ok=await startScreen(s.id); if(ok) deniedSrc.delete(s.id); }
-    else if(k==='mic'){ await micToggle(); ok=permState.mic==='granted'; }
-    else if(k==='desk'){ await deskToggle(); ok=permState.desk==='granted'; }
+    else if(k==='mic'){ await window.__audioToggles.micToggle(); ok=permState.mic==='granted'; }
+    else if(k==='desk'){ await window.__audioToggles.deskToggle(); ok=permState.desk==='granted'; }
     refreshAll(); if(ok) document.getElementById('propBtn').click();
   }; });
   set('#pText',n=>{ n.value=s.text||''; n.oninput=(ev)=>{ s.text=ev.target.value; refreshAll(); }; });
@@ -1489,6 +1514,7 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 let dest=null, micSrc=null, micAn=null, deskStream=null, deskSrc=null, deskGain=null, deskAn=null;
 const ensureMix=async()=>{ await ensureAudioCtx(); if(audioCtx.state==='suspended') await audioCtx.resume(); if(!dest) dest=audioCtx.createMediaStreamDestination(); };
 window.obsMixTracks=()=>dest?dest.stream.getAudioTracks():[];
+const {askPerm,permState}=window.__perm;
 const micToggle=async()=>{
   if(micStream){
     micStream.getTracks().forEach(t=>t.stop()); micStream=null;
@@ -1530,6 +1556,7 @@ const deskToggle=async()=>{
   }catch(err){ permState.desk='denied'; }
 };
 $('daMute').onclick=deskToggle;
+window.__audioToggles={micToggle,deskToggle};
 $('daVol').oninput=e=>{ if(deskGain) deskGain.gain.value=e.target.value/100; };
 const buf=new Uint8Array(1024);
 const level=(an,bar,lab)=>{
@@ -1692,28 +1719,4 @@ const fm=sel([['auto','WebM (VP9)'],['vp8','WebM (VP8)'],['mp4','MP4 (se o naveg
 const ft=document.createElement('input'); ft.placeholder='ex: Arial, Impact (vazio = padrão)'; ft.value=cfg.font;
 addRow('Bitrate de vídeo',br); addRow('Formato de gravação',fm); addRow('Fonte dos textos',ft);
 $('setOk').addEventListener('click',()=>{
-  cfg.bitrate=+br.value; cfg.format=fm.value; cfg.font=ft.value.replace(/[;{}<>]/g,'').trim();
-  try{ localStorage.setItem(KEY,JSON.stringify(cfg)); }catch(e){}
-  applyFont(); refreshAll();
-  if(cfg.format==='mp4'&&!MediaRecorder.isTypeSupported(FORMATS.mp4[0])&&!MediaRecorder.isTypeSupported(FORMATS.mp4[1])) alert('Este navegador não grava MP4. A gravação sairá em WebM.');
-});
-const _cc=composeCanvas;
-composeCanvas=(c,x)=>{ window.obsOutFrames=(window.obsOutFrames|0)+1; _cc(c,x); };
-
-let proj=null;
-const openProj=()=>{
-  if(proj&&!proj.closed){ proj.focus(); return; }
-  proj=window.open('','obsProjector','width=960,height=540');
-  if(!proj){ alert('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
-  proj.document.title='Projetor - OBS';
-  proj.document.body.style.cssText='margin:0;background:#000;';
-  const v=proj.document.createElement('video'); v.autoplay=true; v.muted=true; v.playsInline=true;
-  v.style.cssText='width:100vw;height:100vh;object-fit:contain;display:block;';
-  proj.document.body.appendChild(v);
-  const c=document.createElement('canvas'); c.width=baseRes[0]; c.height=baseRes[1]; const x=c.getContext('2d');
-  let run=true;
-  const loop=()=>{ if(!run||proj.closed){ run=false; return; } composeCanvas(c,x); requestAnimationFrame(loop); };
-  loop(); v.srcObject=c.captureStream(fps);
-  proj.addEventListener('pagehide',()=>{ run=false; });
-};
-const pb=document.createElement('div'); pb.className='menu-btn'; pb.textContent='🖥 Projetor'; pb.title='Abrir projetor (janela com a saída)'; pb.
+  cfg.bitrate=+
