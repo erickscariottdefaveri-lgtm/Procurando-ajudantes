@@ -24,6 +24,12 @@
       b.textContent=(b.textContent?b.textContent+'\n\n':'ERRO (toque para fechar):\n')+msg;
     }catch(e){}
   };
+  setTimeout(()=>{
+    if(window.__booted) return;
+    show('O app não terminou de iniciar (botões podem não responder).');
+    const b=document.getElementById('errBanner');
+    if(b&&!b.querySelector('a')){ const a=document.createElement('a'); a.textContent='\n>> Toque aqui para limpar o cache e recarregar <<'; a.href=location.pathname+'?reset=1'; a.style.cssText='display:block;color:#ffd;font-weight:bold;margin-top:6px;text-decoration:underline;'; a.onclick=e=>e.stopPropagation(); b.appendChild(a); }
+  },4000);
   window.addEventListener('error',e=>show((e.message||'erro')+(e.lineno?'  @ linha '+e.lineno+':'+e.colno:'')));
   window.addEventListener('unhandledrejection',e=>show('Promise: '+((e.reason&&e.reason.message)||e.reason)));
 })();
@@ -164,11 +170,11 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 #statusbar .rec-ind.on{display:inline;}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:300;}
 .modal-bg.show{display:flex;}
-.modal{background:#232327;border:1px solid #3d3d42;border-radius:6px;padding:16px;width:260px;font-size:12px;}
+.modal{background:#232327;border:1px solid #3d3d42;border-radius:6px;padding:16px;width:260px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;font-size:12px;}
 .modal h3{margin:0 0 10px;font-size:13px;color:#fff;}
 .modal label{display:block;margin-bottom:10px;}
 .modal select,.modal input{width:100%;background:#1f1f22;border:1px solid #3d3d42;color:#d6d6d9;border-radius:3px;padding:4px;margin-top:3px;}
-.modal .mbtns{display:flex;gap:6px;justify-content:flex-end;margin-top:10px;}
+.modal .mbtns{display:flex;gap:6px;justify-content:flex-end;margin-top:10px;position:sticky;bottom:-16px;background:#232327;padding:8px 0 0;}
 .modal button{background:#2b2b30;border:1px solid #3d3d42;color:#d6d6d9;border-radius:3px;padding:5px 12px;}
 .src.frame{pointer-events:none;}
 .src.frame .rh{pointer-events:auto;}
@@ -1695,17 +1701,4 @@ mk('⤓ Exportar','Exportar coleção (JSON)',exportJson); mk('⤒ Importar','Im
 /* ---------- atalhos ---------- */
 document.addEventListener('keydown',e=>{
   if(typing(e.target)) return;
-  const k=e.key.toLowerCase(), mod=e.ctrlKey||e.metaKey;
-  if(mod&&k==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
-  if(mod&&k==='y'){ e.preventDefault(); redo(); return; }
-  if(e.altKey&&e.code==='KeyR'){ $('btnRec').click(); return; }
-  if(e.altKey&&e.code==='KeyM'){ micToggle(); return; }
-  if(e.altKey&&/^Digit[1-9]$/.test(e.code)){
-    const i=+e.code.slice(5)-1;
-    if(scenes[i]){ activeScene=i; if(studioMode) previewScene=i; renderScenes(); refreshAll(); selectSource(null); }
-    return;
-  }
-  if(!selected) return;
-  const s=cur(selected); if(!s||s.locked) return;
-  if(k==='delete'){ $('rmSrcBtn').click(); return; }
-  const st=e.shiftKey?5:.5, d={arrowleft:[-st,0],arrowright:[st,0],arrowup:[0,-st],arrowdown:[0,
+  const k=e.key.toLowerCase(), mod=e.ctrlKey||e.metaKey
