@@ -412,6 +412,16 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
     <label>FPS
       <select id="setFps"><option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select>
     </label>
+    <label>Plataforma da live
+      <select id="setPlat"><option value="twitch">Twitch</option></select>
+    </label>
+    <label>Chave de transmissão (Stream Key)
+      <input id="setKey" type="password" autocomplete="off" spellcheck="false" placeholder="cole a chave da sua conta Twitch">
+    </label>
+    <label style="display:flex;gap:6px;align-items:center;"><input id="setKeyShow" type="checkbox" style="width:auto;margin:0;"> Mostrar chave</label>
+    <label>Servidor WHIP
+      <input id="setWhip" spellcheck="false" autocomplete="off">
+    </label>
     <label>Output Path<input value="Downloads/ (padrão do navegador)" disabled></label>
     <div class="mbtns"><button id="setCancel">Cancel</button><button id="setOk">OK</button></div>
   </div>
@@ -1205,24 +1215,117 @@ document.getElementById('btnVCam').onclick=async ()=>{
   }
 };
 
-// ---------- Streaming (modo apresentação em tela cheia) ----------
+// ---------- Streaming (Twitch via WebRTC/WHIP) ----------
+const STREAM_PLATFORMS={ twitch:{label:'Twitch', whip:'https://g.webrtc.live-video.net:4443/v2/offer'} };
+const STREAM_CFG_KEY='obs_stream_cfg';
+const streamCfg={platform:'twitch', key:'', whip:STREAM_PLATFORMS.twitch.whip};
+try{
+  const sv=JSON.parse(localStorage.getItem(STREAM_CFG_KEY)||'{}');
+  if(STREAM_PLATFORMS[sv.platform]) streamCfg.platform=sv.platform;
+  if(typeof sv.key==='string') streamCfg.key=sv.key;
+  if(typeof sv.whip==='string' && /^https:\/\//.test(sv.whip)) streamCfg.whip=sv.whip;
+}catch(e){}
+const setPlat=document.getElementById('setPlat'), setKey=document.getElementById('setKey'), setWhip=document.getElementById('setWhip');
+function fillStreamFields(){ setPlat.value=streamCfg.platform; setKey.value=streamCfg.key; setWhip.value=streamCfg.whip; setKey.type='password'; document.getElementById('setKeyShow').checked=false; }
+setPlat.addEventListener('change',()=>{ const pl=STREAM_PLATFORMS[setPlat.value]; if(pl) setWhip.value=pl.whip; });
+document.getElementById('setKeyShow').addEventListener('change',e=>{ setKey.type=e.target.checked?'text':'password'; });
+fillStreamFields();
+
+let live=null, streamBusy=false;
+const LIVE_MAX_BPS=6000000;
+function liveBitrate(){
+  let b=4500000;
+  try{ if(window.obsRecOpts){ const v=window.obsRecOpts('video/webm').videoBitsPerSecond; if(v>0) b=v; } }catch(e){}
+  return Math.min(b,LIVE_MAX_BPS);
+}
+function waitIceComplete(pc,ms){
+  return new Promise(res=>{
+    if(pc.iceGatheringState==='complete'){ res(); return; }
+    const done=()=>{ clearTimeout(t); pc.removeEventListener('icegatheringstatechange',chk); res(); };
+    const chk=()=>{ if(pc.iceGatheringState==='complete') done(); };
+    const t=setTimeout(done,ms);
+    pc.addEventListener('icegatheringstatechange',chk);
+  });
+}
+async function startLive(){
+  const plat=STREAM_PLATFORMS[streamCfg.platform];
+  if(!streamCfg.key){
+    settingsModal.classList.add('show'); setKey.focus();
+    alert('Cole a chave de transmissão da '+plat.label+' em Settings antes de iniciar a live.'); return false;
+  }
+  if(!window.RTCPeerConnection || !window.RTCRtpSender || !RTCRtpSender.getCapabilities){ alert('Este navegador não suporta WebRTC para transmitir.'); return false; }
+  const vc=(RTCRtpSender.getCapabilities('video')||{codecs:[]}).codecs;
+  const h264=vc.filter(c=>/^video\/(h264|rtx)$/i.test(c.mimeType));
+  if(!h264.some(c=>/h264/i.test(c.mimeType))){ alert('Este navegador não oferece H.264 para WebRTC, e a '+plat.label+' só aceita H.264. Use Chrome, Edge ou Safari.'); return false; }
+
+  const canvas=document.createElement('canvas'); canvas.width=baseRes[0]; canvas.height=baseRes[1];
+  const ctx=canvas.getContext('2d');
+  const L={pc:null,canvas,drawing:true,url:null,vtrack:null,key:streamCfg.key};
+  (function loop(){ if(!L.drawing) return; composeCanvas(canvas,ctx); requestAnimationFrame(loop); })();
+  try{
+    const cStream=canvas.captureStream(fps);
+    L.vtrack=cStream.getVideoTracks()[0];
+    const audio=window.obsMixTracks?window.obsMixTracks():(micStream?micStream.getAudioTracks():[]);
+    const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}],bundlePolicy:'max-bundle'});
+    L.pc=pc;
+    const vt=pc.addTransceiver(L.vtrack,{direction:'sendonly',streams:[cStream]});
+    if(vt.setCodecPreferences) vt.setCodecPreferences(h264);
+    audio.forEach(t=>pc.addTransceiver(t,{direction:'sendonly',streams:[cStream]}));
+    pc.onconnectionstatechange=()=>{ if(pc.connectionState==='failed' && live===L){ stopLive().then(()=>{ resetStreamBtn(); alert('A conexão com a '+plat.label+' caiu. Inicie a live de novo.'); }); } };
+
+    await pc.setLocalDescription(await pc.createOffer());
+    await waitIceComplete(pc,4000);
+    const res=await fetch(streamCfg.whip,{method:'POST',headers:{'Content-Type':'application/sdp','Authorization':'Bearer '+L.key},body:pc.localDescription.sdp});
+    if(!res.ok){
+      let detail=''; try{ detail=(await res.text()).slice(0,200); }catch(e){}
+      throw new Error('o servidor respondeu '+res.status+(detail?': '+detail:''));
+    }
+    const loc=res.headers.get('Location'); if(loc){ try{ L.url=new URL(loc,streamCfg.whip).href; }catch(e){} }
+    await pc.setRemoteDescription({type:'answer',sdp:await res.text()});
+    try{
+      const sender=vt.sender, prm=sender.getParameters();
+      if(!prm.encodings||!prm.encodings.length) prm.encodings=[{}];
+      prm.encodings[0].maxBitrate=liveBitrate();
+      await sender.setParameters(prm);
+    }catch(e){}
+    live=L; return true;
+  }catch(err){
+    L.drawing=false;
+    try{ if(L.pc) L.pc.close(); }catch(e){}
+    try{ if(L.vtrack) L.vtrack.stop(); }catch(e){}
+    alert('Não foi possível iniciar a live na '+plat.label+': '+(err&&err.message?err.message:err)+'. Confira a chave, a conexão e se o servidor WHIP está certo em Settings.');
+    return false;
+  }
+}
+async function stopLive(){
+  const L=live; live=null; if(!L) return;
+  L.drawing=false;
+  if(L.url){ try{ await fetch(L.url,{method:'DELETE',headers:{'Authorization':'Bearer '+L.key}}); }catch(e){} }
+  try{ L.pc.close(); }catch(e){}
+  try{ L.vtrack.stop(); }catch(e){}
+}
+function resetStreamBtn(){
+  const btn=document.getElementById('btnStream');
+  streaming=false; btn.textContent='Start Streaming'; btn.classList.remove('active'); document.title='OBS LITE';
+}
 document.getElementById('btnStream').onclick=async ()=>{
   const btn=document.getElementById('btnStream');
-  if(!streaming){
-    try{ await document.documentElement.requestFullscreen(); }catch(e){}
-    streaming=true; btn.textContent='Stop Streaming'; btn.classList.add('active');
-    document.title='🔴 LIVE - OBS LITE';
-  } else {
-    if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-    streaming=false; btn.textContent='Start Streaming'; btn.classList.remove('active');
-    document.title='OBS LITE';
-  }
+  if(streamBusy) return;
+  streamBusy=true;
+  try{
+    if(!live){
+      btn.textContent='Conectando…';
+      if(await startLive()){ streaming=true; btn.textContent='Stop Streaming'; btn.classList.add('active'); document.title='🔴 LIVE - OBS LITE'; }
+      else resetStreamBtn();
+    } else { await stopLive(); resetStreamBtn(); }
+  } finally { streamBusy=false; }
 };
+window.addEventListener('pagehide',()=>{ if(live&&live.url){ try{ fetch(live.url,{method:'DELETE',keepalive:true,headers:{'Authorization':'Bearer '+live.key}}); }catch(e){} } });
 
 // ---------- Settings ----------
 const settingsModal=document.getElementById('settingsModal');
 document.getElementById('btnSettings').onclick=()=>settingsModal.classList.add('show');
-document.getElementById('setCancel').onclick=()=>settingsModal.classList.remove('show');
+document.getElementById('setCancel').onclick=()=>{ fillStreamFields(); settingsModal.classList.remove('show'); };
 document.getElementById('aboutOk').onclick=()=>document.getElementById('aboutModal').classList.remove('show');
 document.getElementById('setOk').onclick=()=>{
   const raw=document.getElementById('setRes').value.trim().toLowerCase();
@@ -1230,6 +1333,11 @@ document.getElementById('setOk').onclick=()=>{
   if(!m){ alert('Resolução inválida. Use o formato LARGURAxALTURA, por exemplo 1600x900.'); return; }
   const w=parseInt(m[1]), h=parseInt(m[2]);
   if(w<160||h<90||w>7680||h>7680){ alert('Use valores entre 160x90 e 7680x7680.'); return; }
+  const wh=setWhip.value.trim();
+  if(!/^https:\/\/[^\s]+$/.test(wh)){ alert('O servidor WHIP precisa começar com https://'); return; }
+  streamCfg.platform=STREAM_PLATFORMS[setPlat.value]?setPlat.value:'twitch'; streamCfg.key=setKey.value.trim(); streamCfg.whip=wh;
+  try{ localStorage.setItem(STREAM_CFG_KEY,JSON.stringify(streamCfg)); }catch(e){}
+  fillStreamFields();
   baseRes=[w,h]; fps=parseInt(document.getElementById('setFps').value);
   applyAspect(true);
   settingsModal.classList.remove('show');
@@ -1600,124 +1708,4 @@ document.addEventListener('keydown',e=>{
   if(!selected) return;
   const s=cur(selected); if(!s||s.locked) return;
   if(k==='delete'){ $('rmSrcBtn').click(); return; }
-  const st=e.shiftKey?5:.5, d={arrowleft:[-st,0],arrowright:[st,0],arrowup:[0,-st],arrowdown:[0,st]}[k];
-  if(d){
-    e.preventDefault();
-    const w=parseFloat(s.width),h=parseFloat(s.height);
-    s.left=Math.max(0,Math.min(100-w,parseFloat(s.left)+d[0]))+'%';
-    s.top=Math.max(0,Math.min(100-h,parseFloat(s.top)+d[1]))+'%';
-    refreshAll();
-  }
-});
-}
-
-
-/* ===== adaptação PC: 8 alças, menus por hover, Ctrl+roda, painéis mais largos ===== */
-{
-const DIRS=['nw','n','ne','e','se','s','sw','w'];
-const mkHandle=(el,d,stageEl)=>{
-  const h=document.createElement('div'); h.className='h8 h8-'+d;
-  let on=false,sr=null,l0=0,t0=0,w0=0,h0=0,x0=0,y0=0;
-  h.addEventListener('pointerdown',e=>{
-    e.stopPropagation(); e.preventDefault();
-    sr=stageEl.getBoundingClientRect(); const r=el.getBoundingClientRect();
-    l0=r.left-sr.left; t0=r.top-sr.top; w0=r.width; h0=r.height; x0=e.clientX; y0=e.clientY; on=true;
-    h.setPointerCapture(e.pointerId);
-  });
-  h.addEventListener('pointermove',e=>{
-    if(!on) return;
-    const dx=e.clientX-x0, dy=e.clientY-y0; let l=l0,t=t0,w=w0,hh=h0;
-    if(d.includes('e')) w=Math.min(sr.width-l0,Math.max(40,w0+dx));
-    if(d.includes('s')) hh=Math.min(sr.height-t0,Math.max(24,h0+dy));
-    if(d.includes('w')){ const r=l0+w0; l=Math.max(0,Math.min(l0+dx,r-40)); w=r-l; }
-    if(d.includes('n')){ const b=t0+h0; t=Math.max(0,Math.min(t0+dy,b-24)); hh=b-t; }
-    const s=el._src;
-    s.left=el.style.left=(l/sr.width*100)+'%'; s.top=el.style.top=(t/sr.height*100)+'%';
-    s.width=el.style.width=(w/sr.width*100)+'%'; s.height=el.style.height=(hh/sr.height*100)+'%';
-    if(TEXTY.has(s.type)){ const fs=Math.max(10,hh*.42); el.style.fontSize=fs+'px'; s.fontSize=fs+'px'; }
-  });
-  const end=()=>{ if(on){ on=false; save(); } };
-  h.addEventListener('pointerup',end); h.addEventListener('pointercancel',end);
-  return h;
-};
-const _rs=renderStage;
-renderStage=(stageEl,scene,interactive)=>{
-  _rs(stageEl,scene,interactive);
-  if(!interactive) return;
-  [...stageEl.children].forEach(el=>{
-    if(!el._src||el.querySelector('.h8')) return;
-    DIRS.forEach(d=>el.appendChild(mkHandle(el,d,stageEl)));
-  });
-};
-document.querySelectorAll('.menu-btn[data-m]').forEach(b=>b.addEventListener('mouseenter',()=>{
-  if(document.querySelector('.menu-btn.open')&&!b.classList.contains('open')) b.click();
-}));
-document.getElementById('preview-row').addEventListener('wheel',e=>{
-  if(!e.ctrlKey) return; e.preventDefault();
-  document.getElementById(e.deltaY<0?'zIn':'zOut').click();
-},{passive:false});
-if(matchMedia('(min-width:900px) and (pointer:fine)').matches){
-  const P=document.querySelectorAll('#panels > .panel'), W=['210px',null,'280px','210px','210px'];
-  W.forEach((w,i)=>{ if(w&&P[i]) P[i].style.width=w; });
-}
-}
-
-
-/* ===== Settings reais (bitrate, formato, fonte), FPS de saída, projetor ===== */
-{
-const $=id=>document.getElementById(id);
-const KEY='obsAddonSettings.v1';
-let cfg={bitrate:5000000,format:'auto',font:''};
-try{ Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}')); }catch(e){}
-const applyFont=()=>{
-  window.obsFont=cfg.font?cfg.font+',sans-serif':'sans-serif';
-  document.documentElement.style.setProperty('--obsfont',cfg.font?window.obsFont:'inherit');
-};
-applyFont();
-const FORMATS={auto:['video/webm;codecs=vp9,opus','video/webm'],vp8:['video/webm;codecs=vp8,opus','video/webm'],mp4:['video/mp4;codecs=avc1,mp4a.40.2','video/mp4']};
-window.obsRecOpts=fallback=>({
-  mimeType:(FORMATS[cfg.format]||FORMATS.auto).find(t=>MediaRecorder.isTypeSupported(t))||fallback,
-  videoBitsPerSecond:cfg.bitrate
-});
-const modal=document.querySelector('#settingsModal .modal'), btns=modal.querySelector('.mbtns');
-const addRow=(txt,el)=>{ const l=document.createElement('label'); l.append(txt,el); modal.insertBefore(l,btns); };
-const sel=(opts,val)=>{ const s=document.createElement('select'); opts.forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; s.appendChild(o); }); s.value=String(val); return s; };
-const br=sel([[2500000,'2.5 Mbps'],[5000000,'5 Mbps'],[8000000,'8 Mbps'],[12000000,'12 Mbps'],[20000000,'20 Mbps']],cfg.bitrate);
-const fm=sel([['auto','WebM (VP9)'],['vp8','WebM (VP8)'],['mp4','MP4 (se o navegador suportar)']],cfg.format);
-const ft=document.createElement('input'); ft.placeholder='ex: Arial, Impact (vazio = padrão)'; ft.value=cfg.font;
-addRow('Bitrate de vídeo',br); addRow('Formato de gravação',fm); addRow('Fonte dos textos',ft);
-$('setOk').addEventListener('click',()=>{
-  cfg.bitrate=+br.value; cfg.format=fm.value; cfg.font=ft.value.replace(/[;{}<>]/g,'').trim();
-  try{ localStorage.setItem(KEY,JSON.stringify(cfg)); }catch(e){}
-  applyFont(); refreshAll();
-  if(cfg.format==='mp4'&&!MediaRecorder.isTypeSupported(FORMATS.mp4[0])&&!MediaRecorder.isTypeSupported(FORMATS.mp4[1])) alert('Este navegador não grava MP4. A gravação sairá em WebM.');
-});
-const _cc=composeCanvas;
-composeCanvas=(c,x)=>{ window.obsOutFrames=(window.obsOutFrames|0)+1; _cc(c,x); };
-
-let proj=null;
-const openProj=()=>{
-  if(proj&&!proj.closed){ proj.focus(); return; }
-  proj=window.open('','obsProjector','width=960,height=540');
-  if(!proj){ alert('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
-  proj.document.title='Projetor - OBS';
-  proj.document.body.style.cssText='margin:0;background:#000;';
-  const v=proj.document.createElement('video'); v.autoplay=true; v.muted=true; v.playsInline=true;
-  v.style.cssText='width:100vw;height:100vh;object-fit:contain;display:block;';
-  proj.document.body.appendChild(v);
-  const c=document.createElement('canvas'); c.width=baseRes[0]; c.height=baseRes[1]; const x=c.getContext('2d');
-  let run=true;
-  const loop=()=>{ if(!run||proj.closed){ run=false; return; } composeCanvas(c,x); requestAnimationFrame(loop); };
-  loop(); v.srcObject=c.captureStream(fps);
-  proj.addEventListener('pagehide',()=>{ run=false; });
-};
-const pb=document.createElement('div'); pb.className='menu-btn'; pb.textContent='🖥 Projetor'; pb.title='Abrir projetor (janela com a saída)'; pb.onclick=openProj;
-$('menubar').appendChild(pb);
-}
-
-loadState();
-renderScenes(); renderSourceList(); refreshAll(); applyZoom(); applyAspect();
-if(scenes.some(sc=>sc.sources.some(s=>s.type==='cam'))) restoreCam();
-window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
-window.addEventListener('resize',()=>{ refreshAll(); fitStages(); });
-if(window.ResizeObs
+  const st=e.shiftKey?5:.5, d={arrowleft:[-st,0],arrowright:[st,0],arrowup:[0,-st],arrowdown:[0,
