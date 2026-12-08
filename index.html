@@ -4,6 +4,30 @@
 <meta charset="UTF-8">
 <title>OBS LITE</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* Diagnóstico sem DevTools: mostra erros na tela; abra  ?reset=1  para limpar service worker e cache */
+(function(){
+  try{
+    if(/[?&]reset=1/.test(location.search)){
+      Promise.all([
+        navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(r=>Promise.all(r.map(x=>x.unregister()))):0,
+        window.caches?caches.keys().then(k=>Promise.all(k.map(n=>caches.delete(n)))):0
+      ]).catch(()=>{}).then(()=>location.replace(location.pathname));
+    }
+  }catch(e){}
+  const show=msg=>{
+    try{
+      let b=document.getElementById('errBanner');
+      if(!b){ b=document.createElement('div'); b.id='errBanner';
+        b.style.cssText='position:fixed;left:6px;right:6px;bottom:6px;z-index:2147483647;background:#7a1f1f;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:6px;max-height:40vh;overflow:auto;white-space:pre-wrap;word-break:break-word;';
+        b.onclick=()=>b.remove(); (document.body||document.documentElement).appendChild(b); }
+      b.textContent=(b.textContent?b.textContent+'\n\n':'ERRO (toque para fechar):\n')+msg;
+    }catch(e){}
+  };
+  window.addEventListener('error',e=>show((e.message||'erro')+(e.lineno?'  @ linha '+e.lineno+':'+e.colno:'')));
+  window.addEventListener('unhandledrejection',e=>show('Promise: '+((e.reason&&e.reason.message)||e.reason)));
+})();
+</script>
 <style>
 :root{color-scheme:dark;}
 *{box-sizing:border-box;}
@@ -1696,8 +1720,4 @@ renderScenes(); renderSourceList(); refreshAll(); applyZoom(); applyAspect();
 if(scenes.some(sc=>sc.sources.some(s=>s.type==='cam'))) restoreCam();
 window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
 window.addEventListener('resize',()=>{ refreshAll(); fitStages(); });
-if(window.ResizeObserver){ const ro=new ResizeObserver(()=>fitStages()); ro.observe(document.getElementById('pbPreview').querySelector('.prev-outer')); ro.observe(document.getElementById('pbProgram').querySelector('.prev-outer')); }
-})();
-</script>
-</body>
-</html>
+if(window.ResizeObs
