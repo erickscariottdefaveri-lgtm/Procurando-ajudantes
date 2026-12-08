@@ -592,19 +592,7 @@ function pbUpdate(dt){pbc+=((crouchT?1.1:0)-pbc)*Math.min(1,dt*8);const mv=Math.
 // bodycam: pós-processamento (config interna em OPT) e estado corporal
 const OPT={fish:.28,ca:.004,grain:.05,vig:.45,mb:1,exposure:1.1};
 let smx=0,smy=0,eh=1.35,jy=0,jv=0,land=0,crouchT=0,rl=0,lyw=0,lpt=0,bvx=0,bvy=0,fk=1,ltL=0,ltR=0;
-const ppF=false,RTc=R.capabilities.isWebGL2&&!LOW?THREE.WebGLMultisampleRenderTarget:THREE.WebGLRenderTarget,
-prt=new RTc(innerWidth,innerHeight,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:ppF?THREE.HalfFloatType:THREE.UnsignedByteType});if(!LOW&&prt.samples!==undefined)prt.samples=4;
-let ppBad=0,ppN=0,ppZ=0;
-const ppM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tx:{value:prt.texture},time:{value:0},fish:{value:OPT.fish},ca:{value:OPT.ca},grain:{value:OPT.grain},vig:{value:OPT.vig},expo:{value:OPT.exposure},blur:{value:new THREE.Vector2()},res:{value:new THREE.Vector2(1,1)}},
-vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-fragmentShader:`uniform sampler2D tx;uniform float time,fish,ca,grain,vig,expo;uniform vec2 blur,res;varying vec2 vUv;
-vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec2 c=vUv-.5,a=c*vec2(res.x/res.y,1.);float r2=dot(a,a);vec2 u=.5+c*(1.-fish*r2),o=c*ca*(r2+.1);vec3 col=vec3(0.);
-for(int i=0;i<3;i++){float k=float(i)-1.;vec2 b=blur*k;col.r+=texture2D(tx,u+b+o).r;col.g+=texture2D(tx,u+b).g;col.b+=texture2D(tx,u+b-o).b;}
-col/=3.;col*=expo;col=aces(col);float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,.92)*mix(vec3(.97,1.,1.03),vec3(1.03,1.,.96),l);
-col*=1.-vig*smoothstep(.35,1.05,sqrt(r2)*1.35);float g=fract(sin(dot(vUv*res+fract(time)*37.,vec2(12.9898,78.233)))*43758.5453);col+=(g-.5)*grain*(1.-l*.6);gl_FragColor=vec4(col,1.);}`}),
-ppS=new THREE.Scene(),ppC=new THREE.OrthographicCamera(-1,1,1,-1,0,1);ppS.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),ppM));
-const ppSize=()=>{const v=R.getDrawingBufferSize(new THREE.Vector2());prt.setSize(v.x,v.y);ppM.uniforms.res.value.set(v.x,v.y)};ppSize();
+const ppM={uniforms:{fish:{value:0},time:{value:0},blur:{value:new THREE.Vector2()}}},ppSize=()=>{};
 function jump(){if(jy==0&&jv==0)jv=3.2*(1-WT.JMP*wEnc())}
 addEventListener('keydown',e=>{if(e.code=='Space'){e.preventDefault();jump()}if(e.code=='KeyC')crouchT=crouchT?0:1});
 addEventListener('pointerdown',e=>{if(pc)return;const n=performance.now();if(e.clientX<innerWidth*.4){if(n-ltL<300)crouchT=crouchT?0:1;ltL=n}else{if(n-ltR<300)jump();ltR=n}});
@@ -631,4 +619,8 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  dmUpdate(dt);const bs_=Math.floor(bob/Math.PI);if(bs_!=lbs){lbs=bs_;if(Math.hypot(mx,my)>.2)nz(.06,250+Math.random()*120,1.2,run?.22:.14,MS)}const bl=zm?'ZOOM '+ZL[zi]+'x':'INSPEC.';if(bl!=bl0){bl0=bl;$('bi').textContent=$('pkf').textContent=bl}const ts=t|0;if(ts!=lt){lt=ts;const p2=n=>('0'+n).slice(-2);$('rc').innerHTML='<span style="color:#e33">●</span> REC '+p2(ts/3600|0)+':'+p2(ts/60%60|0)+':'+p2(ts%60)}
  lis();{const o=ads?'.35':'1';if(o!=cr0){cr0=o;$('cr').style.opacity=o}}const dm=$('dm');dm.style.opacity=Math.max(0,dm.style.opacity-dt*1.5);if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.opacity=0}
  $('hp').innerHTML='❤ '+Math.max(0,Math.ceil(hp))+'<div style="width:120px;height:7px;background:#0008;border-radius:4px;overflow:hidden;margin-top:4px"><div style="height:100%;width:'+Math.max(0,hp)+'%;background:'+(hp>35?'#6fcf5a':'#e0443a')+'"></div></div>';$('ks').textContent='Abates: '+kills;
- $('am').innerHTML=w.n+' · '+w.kg.toFixed(1)+' kg<br><span style="font-size:24px">'+w.am+'</span> / '+w.rs+(reload?'<br>RECARREGANDO…':'')+'<br><span style="font-s
+ $('am').innerHTML=w.n+' · '+w.kg.toFixed(1)+' kg<br><span style="font-size:24px">'+w.am+'</span> / '+w.rs+(reload?'<br>RECARREGANDO…':'')+'<br><span style="font-size:11px;opacity:.85">CARGA '+wLoad().toFixed(1)+' kg'+(enc>0?' · -'+Math.round(enc*WT.SPD*100)+'% vel.':'')+'</span>';
+ if(E.length||DMA||shDirty){R.shadowMap.needsUpdate=true;shDirty=0}if(zm)scopeRender();fk+=((ads?.3:1)-fk)*Math.min(1,dt*8);ppM.uniforms.fish.value=OPT.fish*fk;ppM.uniforms.time.value=t;const mbk=OPT.mb&&PR>=1;ppM.uniforms.blur.value.set(mbk?bvx:0,mbk?bvy:0);const on3=tpv&&!ads,eye=C.position.clone();vm.visible=!on3;aimPoint();if(on3)C.position.copy(tpCam());aimDot();R.setRenderTarget(null);C.position.copy(eye);R.render(S,C)}
+const lose=()=>{firing=0;fp=-1;stick=look=null;mx=my=0;keys={};$('st').style.display=$('kn').style.display='none'};addEventListener('visibilitychange',()=>{if(document.hidden){lose();if(AC)AC.suspend()}else{last=performance.now();if(AC)AC.resume()}});addEventListener('blur',lose);R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();flash('Gráficos perdidos: recuperando…')});R.domElement.addEventListener('webglcontextrestored',()=>{shDirty=1;flash('Gráficos recuperados')});
+loop(last);
+</script></body></html>
