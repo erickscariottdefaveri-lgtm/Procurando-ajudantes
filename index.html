@@ -37,6 +37,21 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden;}
 #studioMode .prevlabel{display:block;}
 .prev-outer{flex:1;display:flex;overflow:auto;padding:10px;min-height:60px;position:relative;}
 .resbadge{position:absolute;top:4px;right:6px;background:rgba(0,0,0,.65);color:#cfd0ff;border:1px solid #3d3d42;border-radius:3px;font-size:10px;padding:1px 6px;z-index:5;pointer-events:none;}
+#permOv{position:fixed;inset:0;background:#000a;z-index:900;display:flex;align-items:center;justify-content:center;padding:16px;}
+#permBox{background:#2b2b30;border:1px solid #3d3d42;border-radius:8px;padding:16px;max-width:320px;width:100%;box-shadow:0 8px 30px #000a;}
+#permBox h3{margin:0 0 6px;font-size:14px;color:#fff;}
+#permBox p{margin:0 0 14px;font-size:12px;line-height:1.4;color:#c7c7cb;}
+#permBox .row{display:flex;gap:8px;justify-content:flex-end;}
+#permBox button{border:0;border-radius:4px;padding:7px 14px;font-size:12px;cursor:pointer;background:#3a3a40;color:#d6d6d9;}
+#permBox button.ok{background:#8785c9;color:#fff;}
+#updToast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);width:min(92vw,360px);z-index:950;
+  transform:translate(-50%,-160%);transition:transform .35s cubic-bezier(.2,.9,.3,1.1),opacity .25s;
+  background:#2b2b30ee;border:1px solid #3d3d42;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;
+  box-shadow:0 8px 24px #000a;touch-action:pan-y;user-select:none;cursor:grab;color:#fff;font-size:13px;}
+#updToast.in{transform:translate(-50%,0);}
+#updToast.drag{transition:none;cursor:grabbing;}
+#updToast .ic{width:28px;height:28px;border-radius:7px;background:#8785c9;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+#updToast small{display:block;color:#a9a9b0;font-size:11px;}
 @keyframes resflash{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0}}
 .resflash{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(46,95,158,.92);color:#fff;border:1px solid #5b8def;border-radius:6px;padding:8px 16px;font-size:20px;font-weight:700;z-index:20;pointer-events:none;text-align:center;animation:resflash 1.6s ease forwards;}
 .resflash small{display:block;font-size:11px;font-weight:400;opacity:.85;}
@@ -500,7 +515,8 @@ function renderStage(stageEl, scene, interactive){
     if(!isNew){ fitBrowser(el,s); return; }
     if(s.type==='cam'){
       el.classList.add('camwrap');
-      if(interactive){ cam.style.display='block'; el.appendChild(cam); } else {
+      if(deniedSrc.has(s.id)){ el.classList.add('txtsrc'); el.style.fontSize='11px'; el.style.color='#999'; el.textContent='🔒 Câmera não permitida (Properties → Permitir câmera)'; }
+      else if(interactive){ cam.style.display='block'; el.appendChild(cam); } else {
         const v=document.createElement('video'); v.autoplay=true; v.muted=true; v.playsInline=true;
         if(camStream) v.srcObject=camStream;
         el.appendChild(v);
@@ -674,17 +690,43 @@ document.getElementById('rmSrcBtn').onclick=()=>{ if(!selected) return; const l=
 document.getElementById('srcUp').onclick=()=>{ const l=currentSources(); const i=l.findIndex(s=>s.id===selected); if(i>0){ [l[i-1],l[i]]=[l[i],l[i-1]]; refreshAll(); } };
 document.getElementById('srcDown').onclick=()=>{ const l=currentSources(); const i=l.findIndex(s=>s.id===selected); if(i>-1 && i<l.length-1){ [l[i+1],l[i]]=[l[i],l[i+1]]; refreshAll(); } };
 
+// ---------- Permissões: diálogo do app + opção no Properties ----------
+const permState={cam:'unknown',mic:'unknown',screen:'unknown',desk:'unknown'};
+const deniedSrc=new Set();
+const PERM_INFO={cam:['a câmera','🎥','Câmera'],mic:['o microfone','🎤','Microfone'],screen:['o compartilhamento de tela','🖥','Compartilhamento de tela'],desk:['o áudio do desktop','🔊','Áudio do desktop']};
+function askPerm(kind){
+  return new Promise(res=>{
+    document.getElementById('permOv')?.remove();
+    const info=PERM_INFO[kind];
+    const ov=document.createElement('div'); ov.id='permOv';
+    ov.innerHTML='<div id="permBox" role="dialog" aria-modal="true"><h3>'+info[1]+' Permitir '+info[2].toLowerCase()+'?</h3>'+
+      '<p>O OBS LITE quer usar '+info[0]+'. Depois disso o navegador ainda pode pedir a permissão dele.</p>'+
+      '<div class="row"><button type="button" class="no">Negar</button><button type="button" class="ok">Permitir</button></div></div>';
+    const done=v=>{ document.removeEventListener('keydown',onKey,true); ov.remove(); res(v); };
+    const onKey=e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(false); } };
+    ov.querySelector('.ok').onclick=()=>done(true);
+    ov.querySelector('.no').onclick=()=>done(false);
+    document.addEventListener('keydown',onKey,true);
+    document.body.appendChild(ov); ov.querySelector('.ok').focus();
+  });
+}
+window.__perm={permState,PERM_INFO,askPerm,deniedSrc};
+
 let currentCamDeviceId=null;
+async function openCam(){
+  if(camStream){ permState.cam='granted'; return true; }
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    cam.srcObject=camStream; cam.style.display='block';
+    currentCamDeviceId=camStream.getVideoTracks()[0]?.getSettings().deviceId||null;
+    permState.cam='granted'; return true;
+  }catch(err){ permState.cam='denied'; alert('Não foi possível acessar a câmera: '+err.message+'. Verifique se concedeu permissão e se nenhum outro app está usando a câmera.'); return false; }
+}
 async function addCamSource(){
-  if(!camStream){
-    try{
-      camStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
-      cam.srcObject=camStream; cam.style.display='block';
-      currentCamDeviceId=camStream.getVideoTracks()[0]?.getSettings().deviceId||null;
-    }
-    catch(err){ alert('Não foi possível acessar a câmera: '+err.message+'. Verifique se concedeu permissão e se nenhum outro app está usando a câmera.'); return; }
-  }
+  const allowed=await askPerm('cam') && await openCam();
+  if(!allowed) permState.cam=camStream?'granted':'denied';
   const s={id:newId(),type:'cam',left:'8%',top:'8%',width:'50%',height:'50%',filter:'none',mirror:false};
+  if(!allowed) deniedSrc.add(s.id);
   currentSources().push(s); renderSourceList(); refreshAll(); selectSource(s.id);
 }
 async function listCamDevices(){
@@ -711,14 +753,15 @@ async function startScreen(id){
   }
   try{
     const st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
-    stopScreen(id); screens.set(id,st);
+    stopScreen(id); screens.set(id,st); permState.screen='granted'; deniedSrc.delete(id);
     st.getVideoTracks()[0].onended=()=>{ if(screens.get(id)===st){ screens.delete(id); refreshAll(); } };
     refreshAll(); return true;
-  }catch(err){ return false; }
+  }catch(err){ permState.screen='denied'; return false; }
 }
 async function addScreen(){
   const id=newId();
-  if(!(await startScreen(id))) return;
+  if(!(await askPerm('screen'))){ permState.screen='denied'; deniedSrc.add(id); pushSource({id,type:'screen',left:'5%',top:'5%',width:'60%',height:'60%',opacity:1}); return; }
+  if(!(await startScreen(id))){ deniedSrc.add(id); pushSource({id,type:'screen',left:'5%',top:'5%',width:'60%',height:'60%',opacity:1}); return; }
   pushSource({id,type:'screen',left:'5%',top:'5%',width:'60%',height:'60%',opacity:1});
 }
 function addBrowser(){
@@ -765,6 +808,7 @@ async function restoreCam(){
     camStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
     cam.srcObject=camStream; cam.style.display='block';
     currentCamDeviceId=camStream.getVideoTracks()[0]?.getSettings().deviceId||null;
+    permState.cam='granted'; deniedSrc.clear();
     refreshAll();
   }catch(e){}
 }
@@ -791,6 +835,9 @@ document.getElementById('propBtn').onclick=(e)=>{
   if(T==='gradient') html+='<label>Cor 1<input type="color" id="pC1"></label><label>Cor 2<input type="color" id="pC2"></label><label>Ângulo<input type="range" id="pAng" min="0" max="360"></label>';
   if(T==='browser') html+='<label>URL<input id="pUrl" type="url"></label><label>Largura da página (px)<input type="number" id="pVw" min="200" step="10"></label><label>Altura da página (px)<input type="number" id="pVh" min="200" step="10"></label><label><input type="checkbox" id="pInt"> Interagir com a página (toques)</label><div class="chip-row"><div class="chip" id="pReload">↻ Recarregar</div></div>';
   if(T==='screen') html+='<div class="chip-row"><div class="chip" id="pShare">🖥 Compartilhar de novo</div><div class="chip" id="pStopShare">⏹ Parar</div></div>';
+  const need=[]; if(T==='cam'&&(deniedSrc.has(s.id)||!camStream)) need.push('cam'); if(T==='screen'&&!screens.get(s.id)&&(deniedSrc.has(s.id)||permState.screen==='denied')) need.push('screen');
+  if(permState.mic==='denied') need.push('mic'); if(permState.desk==='denied') need.push('desk');
+  if(need.length) html+='<div class="chip-row">'+need.map(k=>'<div class="chip" data-perm="'+k+'">🔒 Permitir '+PERM_INFO[k][2].toLowerCase()+'</div>').join('')+'</div>';
   html+='<label>Opacidade<input type="range" id="pOpacity" min="5" max="100"></label>';
   propPanel.innerHTML=html;
   const q=(id)=>propPanel.querySelector(id);
@@ -804,6 +851,14 @@ document.getElementById('propBtn').onclick=(e)=>{
     });
     camSel.onchange=()=>switchCamDevice(camSel.value);
   });
+  propPanel.querySelectorAll('[data-perm]').forEach(n=>{ n.onclick=async()=>{
+    const k=n.dataset.perm; let ok=false;
+    if(k==='cam'){ ok=await openCam(); if(ok) deniedSrc.delete(s.id); }
+    else if(k==='screen'){ ok=await startScreen(s.id); if(ok) deniedSrc.delete(s.id); }
+    else if(k==='mic'){ await window.__audioToggles.micToggle(); ok=permState.mic==='granted'; }
+    else if(k==='desk'){ await window.__audioToggles.deskToggle(); ok=permState.desk==='granted'; }
+    refreshAll(); if(ok) document.getElementById('propBtn').click();
+  }; });
   set('#pText',n=>{ n.value=s.text||''; n.oninput=(ev)=>{ s.text=ev.target.value; refreshAll(); }; });
   set('#pColor',n=>{ n.value=s.color||'#ffffff'; n.oninput=(ev)=>{ s.color=ev.target.value; refreshAll(); }; });
   set('#pBg',n=>{ n.value=s.bg||'#c0392b'; n.oninput=(ev)=>{ s.bg=ev.target.value; refreshAll(); }; });
@@ -1403,21 +1458,23 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 let dest=null, micSrc=null, micAn=null, deskStream=null, deskSrc=null, deskGain=null, deskAn=null;
 const ensureMix=async()=>{ await ensureAudioCtx(); if(audioCtx.state==='suspended') await audioCtx.resume(); if(!dest) dest=audioCtx.createMediaStreamDestination(); };
 window.obsMixTracks=()=>dest?dest.stream.getAudioTracks():[];
+const {askPerm,permState}=window.__perm;
 const micToggle=async()=>{
   if(micStream){
     micStream.getTracks().forEach(t=>t.stop()); micStream=null;
     if(micSrc) micSrc.disconnect(); micSrc=null; micAn=null;
     $('micMute').textContent='🔇'; $('micDb').textContent='-∞ dB'; $('micMeter').style.width='0%'; return;
   }
+  if(!(await askPerm('mic'))){ permState.mic='denied'; return; }
   try{
     await ensureMix();
     const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
-    micStream=st; micSrc=audioCtx.createMediaStreamSource(st);
+    permState.mic='granted'; micStream=st; micSrc=audioCtx.createMediaStreamSource(st);
     micGain=audioCtx.createGain(); micGain.gain.value=$('micVol').value/100;
     micAn=audioCtx.createAnalyser(); micAn.fftSize=1024;
     micSrc.connect(micGain); micGain.connect(micAn); micGain.connect(dest);
     $('micMute').textContent='🔊';
-  }catch(err){ alert('Não foi possível acessar o microfone: '+err.message); }
+  }catch(err){ permState.mic='denied'; alert('Não foi possível acessar o microfone: '+err.message); }
 };
 $('micMute').onclick=micToggle;
 $('daMute').textContent='🔇';
@@ -1428,20 +1485,22 @@ const deskToggle=async()=>{
     $('daMute').textContent='🔇'; $('daDb').textContent='-∞ dB'; $('daMeter').style.width='0%'; return;
   }
   if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){ alert('Este navegador não permite capturar áudio do desktop. Use Chrome ou Edge no computador.'); return; }
+  if(!(await askPerm('desk'))){ permState.desk='denied'; return; }
   try{
     await ensureMix();
     const st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
     const a=st.getAudioTracks();
     if(!a.length){ st.getTracks().forEach(t=>t.stop()); alert('Nenhum áudio foi compartilhado. Marque a opção de compartilhar áudio na janela do navegador.'); return; }
-    deskStream=st; deskSrc=audioCtx.createMediaStreamSource(new MediaStream(a));
+    permState.desk='granted'; deskStream=st; deskSrc=audioCtx.createMediaStreamSource(new MediaStream(a));
     deskGain=audioCtx.createGain(); deskGain.gain.value=$('daVol').value/100;
     deskAn=audioCtx.createAnalyser(); deskAn.fftSize=1024;
     deskSrc.connect(deskGain); deskGain.connect(deskAn); deskGain.connect(dest);
     a[0].onended=()=>{ if(deskStream===st) deskToggle(); };
     $('daMute').textContent='🔊';
-  }catch(err){ /* cancelado pelo usuário */ }
+  }catch(err){ permState.desk='denied'; }
 };
 $('daMute').onclick=deskToggle;
+window.__audioToggles={micToggle,deskToggle};
 $('daVol').oninput=e=>{ if(deskGain) deskGain.gain.value=e.target.value/100; };
 const buf=new Uint8Array(1024);
 const level=(an,bar,lab)=>{
