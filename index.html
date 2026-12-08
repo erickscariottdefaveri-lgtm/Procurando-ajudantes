@@ -33,7 +33,7 @@ body.pc #pk{display:block;position:fixed;left:max(14px,env(safe-area-inset-left)
 <div class="b" id="b3" style="right:calc(max(20px,env(safe-area-inset-right)) + 224px);bottom:calc(130px + env(safe-area-inset-bottom));width:56px;height:56px">3ª P</div>
 <div class="b" id="bi" style="right:calc(max(20px,env(safe-area-inset-right)) + 156px);bottom:calc(130px + env(safe-area-inset-bottom));width:56px;height:56px">INSPEC.</div>
 <div class="b" id="ba" style="right:max(28px,env(safe-area-inset-right));bottom:calc(158px + env(safe-area-inset-bottom));width:56px;height:56px">MIRA</div>
-<div id="pk"><div><b>W A S D</b>mover</div><div><b>Shift</b>correr</div><div><b>Espaço</b>pular</div><div><b>C</b>agachar</div><div><b>Mouse esq.</b>atirar</div><div><b>Mouse dir.</b>mirar</div><div><b>R</b>recarregar</div><div><b>Q / Scroll</b>trocar arma</div><div><b>F</b><i id="pkf">INSPEC.</i></div><div><b>V</b>3ª pessoa</div><div><b>Esc</b>soltar mouse</div></div><div id="pkl">Clique na tela para capturar o mouse</div>
+<div id="pk"><div><b>W A S D</b>mover</div><div><b>Shift</b>correr</div><div><b>Espaço</b>pular</div><div><b>C</b>agachar</div><div><b>Mouse esq.</b>atirar</div><div><b>Mouse dir.</b>mirar</div><div><b>R</b>recarregar</div><div><b>1 – 4</b>trocar arma</div><div><b>Q</b>câmera 3ª p. esq./dir.</div><div><b>F</b><i id="pkf">INSPEC.</i></div><div><b>V</b>3ª pessoa</div><div><b>Esc</b>soltar mouse</div></div><div id="pkl">Clique na tela para capturar o mouse</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
@@ -177,8 +177,8 @@ function shoot(){const w=WP[cw],wi=cw;w.am--;next=t+60/w.rpm;play(w);
  if(!w.auto)firing=0;if(w.am<=0)startReload()}
 function startReload(){const w=WP[cw];if(swp>0||reload||w.am>=w.mag||w.rs<=0)return;insp=0;reload=w.rl;reloadSnd(w)}
 function endReload(){const w=WP[cw],n=Math.min(w.mag-w.am,w.rs);w.am+=n;w.rs-=n}
-function swap(){if(swp>0)return;reload=0;insp=0;rt.forEach(clearTimeout);rt=[];ads=0;swp=.16*(1+WT.SWP*((WP[cw].kg+WP[(cw+1)%WP.length].kg)/2-1));FX.swap()}
-function swapDone(){WP[cw].g.visible=false;cw=(cw+1)%WP.length;WP[cw].g.visible=true;eq=.45;setMz()}
+let swt=0;function swap(n){if(swp>0)return;const tw=typeof n=='number'?n:(cw+1)%WP.length;if(tw==cw||tw<0||tw>=WP.length)return;swt=tw;reload=0;insp=0;rt.forEach(clearTimeout);rt=[];ads=0;swp=.16*(1+WT.SWP*((WP[cw].kg+WP[tw].kg)/2-1));FX.swap()}
+function swapDone(){WP[cw].g.visible=false;cw=swt;WP[cw].g.visible=true;eq=.45;setMz()}
 function inspect(){if(swp>0||reload||ads||insp>0)return;insp=2.4;tk(1200,.1);later(()=>tk(800,.12),900);later(()=>nz(.1,1500,2,.2,MS),1700)}
 // controles
 let stick=null,look=null,so={x:0,y:0},fp=-1;
@@ -199,7 +199,7 @@ function kmove(){let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLe
 addEventListener('keydown',e=>{if(!e.isTrusted||e.ctrlKey||e.metaKey||e.altKey)return;setPC(1);keys[e.code]=1;
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
  kmove();initAudio();if(e.repeat)return;
- if(e.code=='KeyR')startReload();else if(e.code=='KeyQ')swap();else if(e.code=='KeyF')bt.bi()});
+ if(e.code=='KeyR')startReload();else if(e.code=='KeyQ')tpl=-tpl;else if(/^(Digit|Numpad)[1-9]$/.test(e.code))swap(+e.code.slice(-1)-1);else if(e.code=='KeyF')bt.bi()});
 addEventListener('keyup',e=>{delete keys[e.code];if(pc)kmove()});
 addEventListener('pointermove',e=>{lty=e.pointerType},true);
 addEventListener('pointerdown',e=>{lty=e.pointerType;if(lty!='mouse')setPC(0)},true);
@@ -564,7 +564,7 @@ for(const q of ARM_SEG)if(q[6]!='arm'&&q[0]!=0){const[g,o]=where(q[0]);seg(g,o,q
 for(const j of ARM_JT)if(j[6]=='leg'){const[g,o]=where(j[0]),p=P3(j[0]).sub(o);add(g,ARS,j[5],p.x,p.y+j[4],p.z,j[1],j[2],j[3])}
 for(const b of ARM_BX){const[g,o]=where(b[0]),p=P3(b[0]).sub(o);add(g,ARB,b[7],p.x+b[1],p.y+b[2],p.z+b[3],b[4],b[5],b[6])}}
 // terceira pessoa (botão 3ª P ou tecla V). Ao mirar, volta para a primeira pessoa.
-const PB3=new THREE.Group(),PBH=new THREE.Group(),PBA=new THREE.Group(),PBG=new THREE.Group(),TPP=new THREE.Vector3(),TPE=new THREE.Vector3(),TPD=new THREE.Vector3(),tpr=new THREE.Raycaster();let tpv=0;
+const PB3=new THREE.Group(),PBH=new THREE.Group(),PBA=new THREE.Group(),PBG=new THREE.Group(),TPP=new THREE.Vector3(),TPE=new THREE.Vector3(),TPD=new THREE.Vector3(),tpr=new THREE.Raycaster();let tpv=0,tpl=1,tps=1;
 {const add=(g,geo,m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);g.add(o);return o},
 bone=(g,a,b,r,m)=>{const A=new THREE.Vector3(...a),d=new THREE.Vector3(...b).sub(A),L=d.length();A.addScaledVector(d,.5);add(g,ARC,m,A.x,A.y,A.z,r,L,r).quaternion.setFromUnitVectors(Y_,d.normalize());add(g,ARS,m,b[0],b[1],b[2],r,r,r)};
 PBH.position.set(0,1.6,0);PB3.add(PBH);add(PBH,ARS,dmM.skin,0,.06,0,.115,.13,.125);add(PBH,new THREE.SphereGeometry(1,16,10,0,Math.PI*2,0,Math.PI*.55),dmM.arh,0,.09,0,.135,.135,.148);add(PB3,ARC,dmM.skin,0,1.53,0,.06,.12,.06);
@@ -572,7 +572,7 @@ PBA.position.set(0,1.46,0);PB3.add(PBA);
 for(const[a,b,c]of[[[-.21,0,0],[-.26,-.24,.1],[-.1,-.15,.28]],[[.21,0,0],[.17,-.22,.26],[-.07,-.13,.52]]]){bone(PBA,a,b,.065,dmM.arp);bone(PBA,b,c,.048,dmM.arg)}
 PBG.position.set(-.09,-.09,.25);PBA.add(PBG);add(PBG,ARB,M.glove,0,0,.15,.055,.1,.5);add(PBG,ARB,M.glove,0,-.1,.12,.045,.15,.07);add(PBG,ARB,M.armor,0,.015,.52,.025,.025,.3);
 PBT.add(PB3);PB3.visible=false}
-function tpCam(){TPE.copy(C.position);TPD.set(.17,.04,.04).applyQuaternion(C.quaternion);const L=TPD.length();TPD.divideScalar(L);tpr.set(TPE,TPD);tpr.far=L+.1;const h=tpr.intersectObjects(obs)[0];TPP.copy(TPE).addScaledVector(TPD,h?Math.max(.05,h.distance-.1):L);TPP.y=Math.max(.2,TPP.y);return TPP}
+function tpCam(){TPE.copy(C.position);tps+=(tpl-tps)*.18;TPD.set(.17*tps,.04,.04).applyQuaternion(C.quaternion);const L=TPD.length();TPD.divideScalar(L);tpr.set(TPE,TPD);tpr.far=L+.1;const h=tpr.intersectObjects(obs)[0];TPP.copy(TPE).addScaledVector(TPD,h?Math.max(.05,h.distance-.1):L);TPP.y=Math.max(.2,TPP.y);return TPP}
 function tpToggle(){tpv^=1;$('b3').textContent=tpv?'1ª P':'3ª P'}
 $('b3').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();tpToggle()});addEventListener('keydown',e=>{if(e.code=='KeyV'&&!e.repeat)tpToggle()});
 // mira livre: a bala sai da boca da arma, na direção do cano. Mirando (ADS), vale a alça/luneta no centro.
