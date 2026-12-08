@@ -1,16 +1,34 @@
-const CACHE = 'obs-mobile-v2';
-const FILES = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+/* OBS LITE service worker: sempre busca a versão nova na rede; usa o cache só offline.
+   Para publicar uma atualização e disparar o aviso "O app foi atualizado", mude VERSION. */
+const VERSION = '2026-12-07-1';
+const CACHE = 'obs-lite-' + VERSION;
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.allSettled(CORE.map(u => c.add(new Request(u, { cache: 'reload' })))))
+      .then(() => self.skipWaiting())
+  );
 });
+
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
+
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(r => {
-    const copy = r.clone();
-    caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
-    return r;
-  }).catch(() => caches.match(e.request).then(m => m || caches.match('./'))));
+  const r = e.request;
+  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  e.respondWith(
+    fetch(r, { cache: 'no-cache' })
+      .then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); }
+        return res;
+      })
+      .catch(() => caches.match(r).then(m => m || caches.match('index.html')))
+  );
 });
