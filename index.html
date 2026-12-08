@@ -38,6 +38,7 @@ body.pc #pk{display:block;position:fixed;left:max(14px,env(safe-area-inset-left)
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
 <script>
+window.addEventListener('error',e=>{let d=document.getElementById('errBox');if(!d){d=document.createElement('div');d.id='errBox';d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#300;color:#fff;font:12px monospace;padding:8px;border-radius:6px;white-space:pre-wrap;pointer-events:none';document.body.appendChild(d)}d.textContent='ERRO: '+e.message+' (linha '+e.lineno+')'});
 const $=id=>document.getElementById(id),NPC=0,PATH={models:'models/',textures:'textures/',audio:'audio/',anim:'animations/',env:'environment/'}; // NPC=6 devolve os inimigos
 const LOW=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||innerWidth<800;
 let PR=Math.min(devicePixelRatio,LOW?1.5:2);
@@ -126,7 +127,6 @@ const DU=[];for(let i=0;i<(LOW?18:36);i++){const s=new THREE.Sprite(new THREE.Sp
 function P(add,x,y,z,vx,vy,vz,life,s0,s1,o,g,col){const p=PS.find(q=>q.add==add&&q.l<=0);if(!p)return;p.s.position.set(x,y,z);p.v.set(vx,vy,vz);p.l=p.m=life;p.a=s0;p.b=s1;p.o=o;p.g=g;p.s.material.color.set(col);p.s.visible=true}
 
 const SH=[],shG=new THREE.CylinderGeometry(.006,.007,.032,8);for(let i=0;i<10;i++){const m=new THREE.Mesh(shG,M.brass);m.visible=false;S.add(m);SH.push({m,v:new THREE.Vector3(),l:0})}let shi=0;
-const bc=i=>{const a=(ads?.25:1)*(1+Math.min(1,Math.hypot(smx,smy))*.8);return(Math.sin(t*(.7+i*.37)+i*2.1)*.6+Math.sin(t*(1.9+i*.53)+i*5.3)*.4)*[.0016,.002,.0028][i]*a};
 function eject(w){const s=SH[shi++%SH.length],p=C.localToWorld(new THREE.Vector3(.1,-.1,-.3));s.m.material=w.k=='sg'?M.red:M.brass;s.m.scale.setScalar(w.k=='sg'?1.8:w.k=='sn'?1.3:1);s.m.position.copy(p);s.v.set(1.6+Math.random(),1.3+Math.random()*.7,.2+Math.random()*.3).applyQuaternion(C.quaternion);s.l=2;s.m.visible=true;s.b=0}
 // áudio
 let AC,MS,RV;const BUF={},SMP={m4:PATH.audio+'m4a1.ogg',gl:PATH.audio+'glock17.ogg',sg:PATH.audio+'remington870.ogg',sn:PATH.audio+'m24.ogg'};
@@ -171,9 +171,9 @@ function shoot(){const w=WP[cw],wi=cw;w.am--;next=t+60/w.rpm;play(w);
  for(let i=0;i<w.pel;i++){rc.set(AO,AD.clone().addScaledVector(sx,(Math.random()-.5)*sk_).addScaledVector(sy,(Math.random()-.5)*sk_).normalize());const h=rc.intersectObjects(T)[0];if(!h)continue;
   const u=h.object.userData;if(u.dm){hitDM(u,h,w,i);continue}if(u.e){const g=u.e;g.userData.hp-=w.dmg*(u.h?2.5:1);impact(h,1,i);if(g.userData.hp<=0){S.remove(g);E.splice(E.indexOf(g),1);kills++;if(NPC)setTimeout(spawn,3000);if(u.h)flash('HEADSHOT')}}else impact(h,0,i)}
  pitch+=w.rec*wRec(w)*(ads?.6:1)*(.7+Math.random()*.6);yaw+=(Math.random()-.5)*w.rec*wRec(w)*.8;kick=Math.min(kick+.03+w.rec*1.2,.1);pyw=yaw;ppt=pitch;shk=w.sh;
- mf.visible=true;mf.scale.setScalar(w.fl*(ads?.6:1)*(.8+Math.random()*.4));mf.rotation.z=Math.random()*6;ml.intensity=4*w.fl*(ads?.5:1);ml.color.set(w.k=='gl'?0xffd29a:w.k=='sg'?0xff7a2e:w.k=='sn'?0xffe6bd:0xffaa55);ml.distance=w.k=='sg'||w.k=='sn'?8:5;flT=.05;
+ mf.visible=true;mf.scale.setScalar(w.fl*(ads?.6:1)*(.8+Math.random()*.4));mf.rotation.z=Math.random()*6;ml.intensity=4*w.fl*(ads?.5:1);flT=.05;
  const mp=vm.localToWorld(new THREE.Vector3(...w.mz));lf.set(0,0,-1).applyQuaternion(C.quaternion);
- for(let i=0;i<w.sm;i++)P(0,mp.x,mp.y,mp.z,lf.x*.6+(Math.random()-.5)*.3,.3+Math.random()*.3,lf.z*.6+(Math.random()-.5)*.3,1.2,.08,.5,.4,-.1,0xcccccc);P(0,mp.x,mp.y,mp.z,lf.x*.15,.12,lf.z*.15,2.2,.1,.9,.14,-.03,0xb8b8b8);
+ for(let i=0;i<w.sm;i++)P(0,mp.x,mp.y,mp.z,lf.x*.6+(Math.random()-.5)*.3,.3+Math.random()*.3,lf.z*.6+(Math.random()-.5)*.3,1.2,.08,.5,.4,-.1,0xcccccc);
  const cyc=()=>{sk=1;if(w.cy)(w.k=='sg'?FX.pump:FX.bolt)();eject(w)};w.cy?later(()=>{if(cw==wi)cyc()},w.cy):cyc();
  if(!w.auto)firing=0;if(w.am<=0)startReload()}
 function startReload(){const w=WP[cw];if(swp>0||reload||w.am>=w.mag||w.rs<=0)return;insp=0;reload=w.rl;reloadSnd(w)}
@@ -602,7 +602,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  fc++;ft+=dt;if(ft>3){if(fc/ft<38&&PR>.75){PR-=.25;R.setPixelRatio(PR);R.setSize(innerWidth,innerHeight);ppSize()}fc=ft=0}
  run=(pc?(keys.ShiftLeft||keys.ShiftRight)&&Math.hypot(mx,my)>.5:Math.hypot(mx,my)>.9)&&!ads&&!firing&&!reload&&!crouchT;const ac_=Math.min(1,dt*(mx||my?6:9));smx+=(mx-smx)*ac_;smy+=(my-smy)*ac_;{const dy_=yaw-lyw,yv=dy_/Math.max(dt,.001);rl+=(Math.max(-.05,Math.min(.05,yv*.012))-rl)*Math.min(1,dt*6);bvx+=(Math.max(-.02,Math.min(.02,dy_/(C.fov*.0175*C.aspect)*.5))-bvx)*.5;bvy+=(Math.max(-.02,Math.min(.02,-(pitch-lpt)/(C.fov*.0175)*.5))-bvy)*.5;lyw=yaw;lpt=pitch}
  pitch=Math.max(-1.4,Math.min(1.4,pitch));const zm=animVM(dt,w);if(w.g.userData.mx)w.g.userData.mx.update(dt);shk*=Math.pow(.001,dt);
- cy+=(yaw-cy)*Math.min(1,dt*40);cp+=(pitch-cp)*Math.min(1,dt*40);C.rotation.set(cp+bc(0)+Math.sin(t*1.1)*.0006*(ads?.5:1)+(zm?Math.sin(t*1.1)*.0012:0)+(Math.random()-.5)*shk*.002,cy+bc(1)+(zm?Math.sin(t*.8)*.0015:0),bc(2)+(Math.random()-.5)*shk*.012-smx*.012+rl+Math.sin(bob*.5)*.012*Math.hypot(smx,smy)*(run?1.6:1));
+ cy+=(yaw-cy)*Math.min(1,dt*40);cp+=(pitch-cp)*Math.min(1,dt*40);C.rotation.set(cp+Math.sin(t*1.1)*.0006*(ads?.5:1)+(zm?Math.sin(t*1.1)*.0012:0)+(Math.random()-.5)*shk*.002,cy+(zm?Math.sin(t*.8)*.0015:0),(Math.random()-.5)*shk*.012-smx*.012+rl+Math.sin(bob*.5)*.012*Math.hypot(smx,smy)*(run?1.6:1));
  const enc=wEnc(),sp_=(run?7:ads?2.6:4.6)*(crouchT?.55:1)*(1-WT.SPD*enc),fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
  C.position.x+=(fx*-smy+rx*smx)*sp_*dt;C.position.z+=(fz*-smy+rz*smx)*sp_*dt;resolve(C.position,.4);eh+=((crouchT?1:1.35)-eh)*Math.min(1,dt*8);if(jy>0||jv>0){jv-=14*dt;jy+=jv*dt;if(jy<=0){if(jv<-2)land=Math.min(.12,-jv*.02);jy=0;jv=0}}land*=Math.pow(.003,dt);C.position.y=eh+jy-land+Math.sin(bob)*.022*Math.hypot(smx,smy)*(run?1.5:1);
  pbUpdate(dt);
@@ -622,5 +622,4 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  $('hp').innerHTML='❤ '+Math.max(0,Math.ceil(hp))+'<div style="width:120px;height:7px;background:#0008;border-radius:4px;overflow:hidden;margin-top:4px"><div style="height:100%;width:'+Math.max(0,hp)+'%;background:'+(hp>35?'#6fcf5a':'#e0443a')+'"></div></div>';$('ks').textContent='Abates: '+kills;
  $('am').innerHTML=w.n+' · '+w.kg.toFixed(1)+' kg<br><span style="font-size:24px">'+w.am+'</span> / '+w.rs+(reload?'<br>RECARREGANDO…':'')+'<br><span style="font-size:11px;opacity:.85">CARGA '+wLoad().toFixed(1)+' kg'+(enc>0?' · -'+Math.round(enc*WT.SPD*100)+'% vel.':'')+'</span>';
  if(E.length||DMA||shDirty){R.shadowMap.needsUpdate=true;shDirty=0}if(zm)scopeRender();fk+=((ads?.3:1)-fk)*Math.min(1,dt*8);ppM.uniforms.fish.value=OPT.fish*fk;ppM.uniforms.time.value=t;const mbk=OPT.mb&&PR>=1;ppM.uniforms.blur.value.set(mbk?bvx:0,mbk?bvy:0);const on3=tpv&&!ads,eye=C.position.clone();vm.visible=true;aimPoint();const vmd=new THREE.Vector3();if(on3){C.position.copy(tpCam());vmd.copy(C.position).sub(eye).applyQuaternion(C.quaternion.clone().invert());vm.position.sub(vmd)}aimDot();R.setRenderTarget(null);R.render(S,C);C.position.copy(eye);vm.position.add(vmd)}
-const lose=()=>{firing=0;fp=-1;stick=look=null;mx=my=0;keys={};$('st').style.display=$('kn').style.display='none'};addEventListener('visibilitychange',()=>{if(document.hidden){lose();if(AC)AC.suspend()}else{last=performance.now();if(AC)AC.resume()}});addEventListener('blur',lose);R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();flash('Gráficos perdidos: recuperando…')});R.domElement.addEventListener('webglcontextrestored',()=>{shDirty=1;flash('Gráficos recuperados')});
-loop(l
+const lose=()=>{firing=0;fp=-1;stick=look=null;mx=my=0;keys={};$('st').style.display=$('kn').style.display='none'};addEventListener('visibilitychange',()=>{if(document.hidden){lose();if(AC)AC.suspend()}else{last=performance.now();if(AC)AC.resume()}});addEventListener('blur',lose);R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();flash('Gráficos perdidos: recuperando…')});R.domElement.addEventListener('webglcontextrestored',()=>{shDirty=1;fl
