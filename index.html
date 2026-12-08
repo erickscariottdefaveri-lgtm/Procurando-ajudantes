@@ -547,7 +547,7 @@ PBA.position.set(0,1.46,0);PB3.add(PBA);
 for(const[a,b,c]of[[[-.21,0,0],[-.26,-.24,.1],[-.1,-.15,.28]],[[.21,0,0],[.17,-.22,.26],[-.07,-.13,.52]]]){bone(PBA,a,b,.065,dmM.arp);bone(PBA,b,c,.048,dmM.arg)}
 PBG.position.set(-.09,-.09,.25);PBA.add(PBG);add(PBG,ARB,M.glove,0,0,.15,.055,.1,.5);add(PBG,ARB,M.glove,0,-.1,.12,.045,.15,.07);add(PBG,ARB,M.armor,0,.015,.52,.025,.025,.3);
 PBT.add(PB3);PB3.visible=false}
-function tpCam(){TPE.copy(C.position);TPD.set(.19,.05,.3).applyQuaternion(C.quaternion);const L=TPD.length();TPD.divideScalar(L);tpr.set(TPE,TPD);tpr.far=L+.2;const h=tpr.intersectObjects(obs)[0];TPP.copy(TPE).addScaledVector(TPD,h?Math.max(.1,h.distance-.2):L);TPP.y=Math.max(.2,TPP.y);return TPP}
+function tpCam(){TPE.copy(C.position);TPD.set(.15,.05,.2).applyQuaternion(C.quaternion);const L=TPD.length();TPD.divideScalar(L);tpr.set(TPE,TPD);tpr.far=L+.2;const h=tpr.intersectObjects(obs)[0];TPP.copy(TPE).addScaledVector(TPD,h?Math.max(.1,h.distance-.2):L);TPP.y=Math.max(.2,TPP.y);return TPP}
 function tpToggle(){tpv^=1;$('b3').textContent=tpv?'1ª P':'3ª P'}
 $('b3').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();tpToggle()});addEventListener('keydown',e=>{if(e.code=='KeyV'&&!e.repeat)tpToggle()});
 // mira livre: a bala sai da boca da arma, na direção do cano. Mirando (ADS), vale a alça/luneta no centro.
