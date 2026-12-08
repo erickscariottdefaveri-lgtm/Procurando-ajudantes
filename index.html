@@ -1305,39 +1305,7 @@ function togglePanel(i){
 })();
 
 // ---------- Service worker (necessário para instalar como app) ----------
-function showUpdateToast(){
-  if(document.getElementById('updToast')) return;
-  const t=document.createElement('div'); t.id='updToast'; t.setAttribute('role','status');
-  t.innerHTML='<div class="ic">⟳</div><div><b>O app foi atualizado</b><small>Arraste para o lado para dispensar</small></div>';
-  document.body.appendChild(t);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('in')));
-  let x0=0,dx=0,drag=false,t0=0;
-  const setX=v=>{ t.style.transform='translate('+'calc(-50% + '+v+'px)'+',0)'; t.style.opacity=String(Math.max(.2,1-Math.abs(v)/(innerWidth*.6))); };
-  t.addEventListener('pointerdown',e=>{ drag=true; x0=e.clientX; dx=0; t0=performance.now(); t.classList.add('drag'); t.setPointerCapture(e.pointerId); });
-  t.addEventListener('pointermove',e=>{ if(!drag) return; dx=e.clientX-x0; setX(dx); });
-  const end=()=>{
-    if(!drag) return; drag=false; t.classList.remove('drag');
-    const v=Math.abs(dx)/Math.max(1,performance.now()-t0);
-    if(Math.abs(dx)>90||(Math.abs(dx)>30&&v>.5)){
-      const dir=dx<0?-1:1; setX(dir*innerWidth); t.style.opacity='0';
-      setTimeout(()=>t.remove(),300);
-    } else { t.style.opacity='1'; t.style.transform=''; t.classList.add('in'); }
-  };
-  t.addEventListener('pointerup',end); t.addEventListener('pointercancel',end);
-}
-window.showUpdateToast=showUpdateToast;
-if('serviceWorker' in navigator){
-  const hadController=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').then(reg=>{
-    reg.addEventListener('updatefound',()=>{
-      const nw=reg.installing; if(!nw) return;
-      nw.addEventListener('statechange',()=>{ if(nw.state==='installed' && navigator.serviceWorker.controller) showUpdateToast(); });
-    });
-    const check=()=>{ reg.update().catch(()=>{}); };
-    check(); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') check(); });
-  }).catch(()=>{});
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(hadController) showUpdateToast(); });
-}
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 
 // ---------- Layout: mover (reordenar) e redimensionar painéis e preview ----------
 function enablePanelReorder(headEl, panelEl){
@@ -1719,4 +1687,37 @@ const fm=sel([['auto','WebM (VP9)'],['vp8','WebM (VP8)'],['mp4','MP4 (se o naveg
 const ft=document.createElement('input'); ft.placeholder='ex: Arial, Impact (vazio = padrão)'; ft.value=cfg.font;
 addRow('Bitrate de vídeo',br); addRow('Formato de gravação',fm); addRow('Fonte dos textos',ft);
 $('setOk').addEventListener('click',()=>{
-  cfg.bitrate=+
+  cfg.bitrate=+br.value; cfg.format=fm.value; cfg.font=ft.value.replace(/[;{}<>]/g,'').trim();
+  try{ localStorage.setItem(KEY,JSON.stringify(cfg)); }catch(e){}
+  applyFont(); refreshAll();
+  if(cfg.format==='mp4'&&!MediaRecorder.isTypeSupported(FORMATS.mp4[0])&&!MediaRecorder.isTypeSupported(FORMATS.mp4[1])) alert('Este navegador não grava MP4. A gravação sairá em WebM.');
+});
+const _cc=composeCanvas;
+composeCanvas=(c,x)=>{ window.obsOutFrames=(window.obsOutFrames|0)+1; _cc(c,x); };
+
+let proj=null;
+const openProj=()=>{
+  if(proj&&!proj.closed){ proj.focus(); return; }
+  proj=window.open('','obsProjector','width=960,height=540');
+  if(!proj){ alert('O navegador bloqueou a janela. Permita pop-ups para este site.'); return; }
+  proj.document.title='Projetor - OBS';
+  proj.document.body.style.cssText='margin:0;background:#000;';
+  const v=proj.document.createElement('video'); v.autoplay=true; v.muted=true; v.playsInline=true;
+  v.style.cssText='width:100vw;height:100vh;object-fit:contain;display:block;';
+  proj.document.body.appendChild(v);
+  const c=document.createElement('canvas'); c.width=baseRes[0]; c.height=baseRes[1]; const x=c.getContext('2d');
+  let run=true;
+  const loop=()=>{ if(!run||proj.closed){ run=false; return; } composeCanvas(c,x); requestAnimationFrame(loop); };
+  loop(); v.srcObject=c.captureStream(fps);
+  proj.addEventListener('pagehide',()=>{ run=false; });
+};
+const pb=document.createElement('div'); pb.className='menu-btn'; pb.textContent='🖥 Projetor'; pb.title='Abrir projetor (janela com a saída)'; pb.onclick=openProj;
+$('menubar').appendChild(pb);
+}
+
+loadState();
+renderScenes(); renderSourceList(); refreshAll(); applyZoom(); applyAspect();
+if(scenes.some(sc=>sc.sources.some(s=>s.type==='cam'))) restoreCam();
+window.addEventListener('orientationchange',()=>setTimeout(()=>{ refreshAll(); applyZoom(); },150));
+window.addEventListener('resize',()=>{ refreshAll(); fitStages(); });
+if(window.ResizeObs
